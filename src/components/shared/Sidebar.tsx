@@ -22,6 +22,7 @@ import {
   User,
   LogOut,
   Cloud,
+  Puzzle,
 } from 'lucide-react';
 import { AppLanguage, AppSettings, MainTabType } from '../../types';
 import { getT } from '../../utils/i18n';
@@ -51,6 +52,7 @@ export const ALL_NAV_TABS: TabItemDef[] = [
   { id: 'goals', labelKey: 'nav_goals', icon: Target },
   { id: 'habits', labelKey: 'nav_habits', icon: Flame },
   { id: 'review', labelKey: 'nav_review', icon: BarChart3 },
+  { id: 'plugins', labelKey: 'nav_plugins', icon: Puzzle },
   { id: 'settings', labelKey: 'nav_settings', icon: Settings },
 ];
 
@@ -177,12 +179,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className={`fixed md:sticky top-0 h-screen z-50 bg-[#0F172A] text-slate-300 transition-all duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] transform-gpu flex flex-col justify-between shrink-0 ${
+        className={`fixed md:sticky top-0 h-screen z-50 bg-[#060E1C] text-slate-300 transition-all duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] transform-gpu flex flex-col justify-between shrink-0 ${
           isCollapsed ? 'w-20' : 'w-72 sm:w-64'
         } ${
           isAr
-            ? 'right-0 border-l border-slate-800 md:border-l-0 md:border-r'
-            : 'left-0 border-r border-slate-800'
+            ? 'right-0 border-l border-white/[0.07] md:border-l-0 md:border-r'
+            : 'left-0 border-r border-white/[0.07]'
         } ${
           isMobileOpen
             ? 'translate-x-0 shadow-[0_0_50px_rgba(0,0,0,0.6)]'
@@ -237,9 +239,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Navigation List */}
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1 scrollbar-thin scrollbar-thumb-slate-800">
-          {ALL_NAV_TABS.map((tab) => {
+          {ALL_NAV_TABS.map((tab, idx) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
+            const showDivider = idx === 5 || idx === 11;
             const badgeCount =
               tab.id === 'tasks'
                 ? safeCounts.pendingTasks
@@ -252,38 +255,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 : undefined;
 
             return (
-              <button
-                key={tab.id}
-                onClick={() => handleSelectTab(tab.id)}
-                onMouseEnter={() => preloadTab(tab.id)}
-                onFocus={() => preloadTab(tab.id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all group ${
-                  isActive
-                    ? 'bg-gradient-to-r from-teal-600 to-teal-500 text-white shadow-md shadow-teal-500/20'
-                    : 'hover:bg-slate-800/80 text-slate-400 hover:text-slate-200'
-                } ${isCollapsed ? 'justify-center px-2' : ''}`}
-                title={isCollapsed ? t(tab.labelKey) : undefined}
-              >
-                <span className={`shrink-0 ${isActive ? 'text-white' : 'text-slate-400 group-hover:text-teal-400'}`}>
-                  <Icon className="w-4 h-4" />
-                </span>
-
-                {!isCollapsed && (
-                  <span className="truncate flex-1 text-left rtl:text-right">
-                    {t(tab.labelKey)}
+              <React.Fragment key={tab.id}>
+                {showDivider && <div className="my-2 border-t border-white/[0.06]" />}
+                <button
+                  onClick={() => handleSelectTab(tab.id)}
+                  onMouseEnter={() => preloadTab(tab.id)}
+                  onFocus={() => preloadTab(tab.id)}
+                  className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 group cursor-pointer ${
+                    isActive
+                      ? 'bg-gradient-to-r from-teal-500/20 via-teal-500/12 to-cyan-500/10 text-teal-200 border border-teal-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'border border-transparent hover:bg-white/[0.05] text-slate-400 hover:text-slate-100'
+                  } ${isCollapsed ? 'justify-center px-2' : ''}`}
+                  title={isCollapsed ? t(tab.labelKey) : undefined}
+                >
+                  <span className={`shrink-0 transition-colors ${isActive ? 'text-teal-300' : 'text-slate-400 group-hover:text-teal-400'}`}>
+                    <Icon className="w-4 h-4" />
                   </span>
-                )}
 
-                {!isCollapsed && badgeCount && badgeCount > 0 ? (
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
-                      isActive ? 'bg-white text-teal-800' : 'bg-rose-500 text-white'
-                    }`}
-                  >
-                    {badgeCount}
-                  </span>
-                ) : null}
-              </button>
+                  {!isCollapsed && (
+                    <span className="truncate flex-1 text-left rtl:text-right">
+                      {t(tab.labelKey)}
+                    </span>
+                  )}
+
+                  {!isCollapsed && badgeCount && badgeCount > 0 ? (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${
+                        isActive ? 'bg-teal-400/20 text-teal-200 border border-teal-400/30' : 'bg-rose-500/90 text-white'
+                      }`}
+                    >
+                      {badgeCount}
+                    </span>
+                  ) : null}
+                </button>
+              </React.Fragment>
             );
           })}
         </div>

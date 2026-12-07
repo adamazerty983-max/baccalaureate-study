@@ -189,7 +189,7 @@ export const AverageTab: React.FC<AverageTabProps> = ({
         </div>
 
         {/* Highest Grade */}
-        <div className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+        <div className="analytics-panel p-5 rounded-2xl flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 text-xs font-bold uppercase">
             <span>{isAr ? 'أعلى نقطة' : 'Meilleure Note'}</span>
             <Award className="w-4 h-4 text-emerald-500" />
@@ -206,7 +206,7 @@ export const AverageTab: React.FC<AverageTabProps> = ({
         </div>
 
         {/* Lowest Grade */}
-        <div className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+        <div className="analytics-panel p-5 rounded-2xl flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 text-xs font-bold uppercase">
             <span>{isAr ? 'أدنى نقطة' : 'Note Minimale'}</span>
             <TrendingUp className="w-4 h-4 text-amber-500" />

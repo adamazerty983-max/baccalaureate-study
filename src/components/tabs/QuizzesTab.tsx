@@ -15,12 +15,14 @@ import {
   Edit2,
   Check,
 } from 'lucide-react';
-import { PriorityLevel, QuizItem } from '../../types';
+import { AppLanguage, PriorityLevel, QuizItem } from '../../types';
 import { PriorityBadge } from '../shared/PriorityBadge';
 import { BAC_SUBJECTS } from '../../utils/constants';
 import { chimePlayer } from '../../utils/audio';
+import { TimeWheelPicker } from '../shared/TimeWheelPicker';
 
 interface QuizzesTabProps {
+  language?: AppLanguage;
   quizzes: QuizItem[];
   onAddQuiz: (quiz: Omit<QuizItem, 'id' | 'createdAt'>) => void;
   onUpdateQuiz: (quiz: QuizItem) => void;
@@ -197,6 +199,7 @@ const QuizCardItem: React.FC<QuizCardItemProps> = React.memo(({
 });
 
 export const QuizzesTab: React.FC<QuizzesTabProps> = ({
+  language = 'fr',
   quizzes,
   onAddQuiz,
   onUpdateQuiz,
@@ -527,12 +530,7 @@ export const QuizzesTab: React.FC<QuizzesTabProps> = ({
                     <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
                       Quiz Time
                     </label>
-                    <input
-                      type="time"
-                      value={formTime}
-                      onChange={(e) => setFormTime(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none"
-                    />
+                    <TimeWheelPicker value={formTime} language={language} onChange={setFormTime} />
                   </div>
                 </div>
 

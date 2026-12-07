@@ -23,6 +23,52 @@ export interface FocusPauseState {
   totalPausedMs: number;
 }
 
+function parseTimeToMins(timeStr: string | undefined, fallback: string): number {
+  const [h, m] = (timeStr || fallback).split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function getNormalizedBlockRange(block: TimeBlock): { startMins: number; endMins: number } {
+  const startMins = parseTimeToMins(block.startTime, '00:00');
+  let endMins = parseTimeToMins(block.endTime, '01:00');
+  if (endMins <= startMins) {
+    endMins += 24 * 60;
+  }
+  return { startMins, endMins };
+}
+
+function isBlockMatchedForDate(block: TimeBlock, refDate: Date): boolean {
+  const dateKey = getLocalDateStr(refDate);
+  const day = refDate.getDay();
+  const matchesDate = block.dateKey ? block.dateKey === dateKey : block.dayOfWeek === day;
+  if (!matchesDate) return false;
+  if (block.isCompleted || isTimeBlockOccurrenceCompleted(block, dateKey)) return false;
+  return true;
+}
+
+/**
+ * Resolves which calendar day owns the active occurrence of `block` at `referenceDate`.
+ * Accounts for late-night Planner blocks (`24:00`–`26:00` or spanning past midnight)
+ * when `referenceDate` is in the early morning hours (`00:00`–`04:59`).
+ */
+function resolveAnchorDate(block: TimeBlock, referenceDate: Date): Date {
+  const { startMins, endMins } = getNormalizedBlockRange(block);
+  const currentMins = referenceDate.getHours() * 60 + referenceDate.getMinutes();
+
+  if (endMins > 24 * 60 && currentMins < 5 * 60) {
+    const shiftedMins = currentMins + 24 * 60;
+    if (shiftedMins >= startMins && shiftedMins < endMins) {
+      const yesterday = new Date(referenceDate);
+      yesterday.setDate(referenceDate.getDate() - 1);
+      if (isBlockMatchedForDate(block, yesterday)) {
+        return yesterday;
+      }
+    }
+  }
+
+  return referenceDate;
+}
+
 /**
  * Calculates real start and end timestamps for a scheduled TimeBlock for a reference date (defaults to today).
  */
@@ -31,13 +77,14 @@ export function getBlockTimestamps(block: TimeBlock, referenceDate = new Date())
   endMs: number;
   durationSeconds: number;
 } {
+  const anchorDate = resolveAnchorDate(block, referenceDate);
   const [sh, sm] = (block.startTime || '00:00').split(':').map(Number);
   const [eh, em] = (block.endTime || '01:00').split(':').map(Number);
 
   const startMs = new Date(
-    referenceDate.getFullYear(),
-    referenceDate.getMonth(),
-    referenceDate.getDate(),
+    anchorDate.getFullYear(),
+    anchorDate.getMonth(),
+    anchorDate.getDate(),
     sh || 0,
     sm || 0,
     0,
@@ -45,9 +92,9 @@ export function getBlockTimestamps(block: TimeBlock, referenceDate = new Date())
   ).getTime();
 
   let endMs = new Date(
-    referenceDate.getFullYear(),
-    referenceDate.getMonth(),
-    referenceDate.getDate(),
+    anchorDate.getFullYear(),
+    anchorDate.getMonth(),
+    anchorDate.getDate(),
     eh || 0,
     em || 0,
     0,
@@ -67,27 +114,45 @@ export function getBlockTimestamps(block: TimeBlock, referenceDate = new Date())
  * Checks if a scheduled TimeBlock is currently active right now.
  * Validates:
  * 1. Not completed.
- * 2. Matches today's date or today's day of week.
+ * 2. Matches today's date/day (or yesterday's spillover window for post-midnight blocks).
  * 3. Current time is within [startMins, endMins).
  */
 export function isBlockActiveNow(block: TimeBlock, now = new Date()): boolean {
-  const todayDateKey = getLocalDateStr(now);
-  const currentDay = now.getDay();
-  const matchesDate = block.dateKey ? block.dateKey === todayDateKey : block.dayOfWeek === currentDay;
-  if (!matchesDate) return false;
-  if (block.isCompleted || isTimeBlockOccurrenceCompleted(block, todayDateKey)) return false;
-
+  const { startMins, endMins } = getNormalizedBlockRange(block);
   const currentMins = now.getHours() * 60 + now.getMinutes();
-  const [sh, sm] = (block.startTime || '00:00').split(':').map(Number);
-  const [eh, em] = (block.endTime || '00:00').split(':').map(Number);
-  const startMins = sh * 60 + sm;
-  let endMins = eh * 60 + em;
 
-  if (endMins <= startMins) {
-    endMins += 24 * 60;
+  // Normal same-day match
+  if (isBlockMatchedForDate(block, now) && currentMins >= startMins && currentMins < endMins) {
+    return true;
   }
 
-  return currentMins >= startMins && currentMins < endMins;
+  // Post-midnight spillover match (e.g., Planner 23:00-01:30 or 24:00-25:30 checked at 00:30)
+  if (endMins > 24 * 60 && currentMins < 5 * 60) {
+    const shiftedMins = currentMins + 24 * 60;
+    if (shiftedMins >= startMins && shiftedMins < endMins) {
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      if (isBlockMatchedForDate(block, yesterday)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Finds the best currently active TimeBlock at `now`.
+ * Prioritizes study blocks over activity stickers/breaks when overlapping.
+ */
+export function findActiveTimeBlock(blocks: TimeBlock[], now = new Date()): TimeBlock | null {
+  const active = blocks.filter((b) => isBlockActiveNow(b, now));
+  if (active.length === 0) return null;
+  if (active.length === 1) return active[0];
+
+  const studyBlocks = active.filter((b) => !b.type || b.type === 'study');
+  const pool = studyBlocks.length > 0 ? studyBlocks : active;
+  return pool.sort((a, b) => parseTimeToMins(b.startTime, '00:00') - parseTimeToMins(a.startTime, '00:00'))[0];
 }
 
 /**

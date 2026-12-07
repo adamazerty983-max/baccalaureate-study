@@ -15,12 +15,15 @@ import {
   Square,
   FolderGit2,
 } from 'lucide-react';
-import { HomeworkItem, PriorityLevel } from '../../types';
+import { AppLanguage, HomeworkItem, PriorityLevel } from '../../types';
 import { PriorityBadge } from '../shared/PriorityBadge';
 import { BAC_SUBJECTS } from '../../utils/constants';
 import { chimePlayer } from '../../utils/audio';
+import { TimeWheelPicker } from '../shared/TimeWheelPicker';
+import StackedEmptyState from '../kokonutui/stacked-empty-state';
 
 interface HomeworkTabProps {
+  language?: AppLanguage;
   homework: HomeworkItem[];
   onAddHomework: (hw: Omit<HomeworkItem, 'id' | 'createdAt'>) => void;
   onUpdateHomework: (hw: HomeworkItem) => void;
@@ -214,6 +217,7 @@ const HomeworkCardItem: React.FC<HomeworkCardItemProps> = React.memo(({
 });
 
 export const HomeworkTab: React.FC<HomeworkTabProps> = ({
+  language = 'fr',
   homework,
   onAddHomework,
   onUpdateHomework,
@@ -478,10 +482,37 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
       {/* Homework Grid Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredHomework.length === 0 ? (
-          <div className="col-span-2 text-center py-16 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-400">
-            <BookOpen className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-700 mb-2" />
-            <p className="text-sm font-semibold">No homework or deadlines match your criteria.</p>
-            <p className="text-xs text-slate-400 mt-1">Add a new homework deadline to start organizing!</p>
+          <div className="col-span-2 py-10 px-4 bg-white/95 dark:bg-[#0B1728]/95 rounded-3xl border border-dashed border-slate-200 dark:border-white/[0.08]">
+            <StackedEmptyState
+              icon={BookOpen}
+              accentClassName="bg-rose-600 text-white dark:bg-rose-500"
+              title={
+                language === 'ar'
+                  ? 'لا توجد واجبات منزلية مطابقة'
+                  : language === 'en'
+                    ? 'No homework deadlines found'
+                    : 'Aucun devoir enregistré'
+              }
+              description={
+                language === 'ar'
+                  ? 'أضف واجباً جديداً لتنظيم مواعيد التسليم وقوائم التحقق.'
+                  : language === 'en'
+                    ? 'Add a new homework deadline to start organizing your checklists!'
+                    : 'Ajoutez un nouveau devoir pour organiser vos échéances et tâches.'
+              }
+              actions={
+                <button
+                  type="button"
+                  onClick={openNewModal}
+                  className="inline-flex h-9 items-center gap-1.5 px-4 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-xs cursor-pointer transition-all active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>
+                    {language === 'ar' ? 'إضافة واجب' : language === 'en' ? 'New Homework' : 'Nouveau devoir'}
+                  </span>
+                </button>
+              }
+            />
           </div>
         ) : (
           filteredHomework.map((hw) => (
@@ -585,12 +616,7 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                     <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
                       Due Time
                     </label>
-                    <input
-                      type="time"
-                      value={formDueTime}
-                      onChange={(e) => setFormDueTime(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none"
-                    />
+                    <TimeWheelPicker value={formDueTime} language={language} onChange={setFormDueTime} />
                   </div>
                 </div>
 

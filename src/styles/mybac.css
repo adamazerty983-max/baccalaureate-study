@@ -25,8 +25,8 @@ html[data-ui-style='mybac'] body {
   min-height: 100%;
   background-color: var(--mb-bg);
   background-image:
-    radial-gradient(ellipse at 15% -12%, rgba(15, 157, 205, 0.16), transparent 42rem),
-    radial-gradient(ellipse at 105% 22%, rgba(108, 79, 200, 0.1), transparent 35rem);
+    radial-gradient(ellipse at 14% -10%, rgba(17, 201, 229, 0.12), transparent 44rem),
+    radial-gradient(ellipse at 92% 18%, rgba(20, 184, 166, 0.08), transparent 36rem);
   color: var(--mb-tx);
   font-family: var(--font-sans);
 }
@@ -164,10 +164,10 @@ html.dark[data-ui-style='mybac'] aside button[class*='from-teal-600'] {
 }
 
 html.dark[data-ui-style='mybac'] header[class*='sticky'] {
-  background: rgba(10, 23, 40, 0.91) !important;
-  border-color: rgba(94, 138, 184, 0.2) !important;
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+  background: rgba(7, 17, 31, 0.82) !important;
+  border-color: rgba(148, 163, 184, 0.12) !important;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
 }
 
 html.dark[data-ui-style='mybac'] button[class*='bg-teal-600'],
@@ -184,13 +184,13 @@ html.dark[data-ui-style='mybac'] [class*='rounded-3xl'][class*='border'] {
 }
 
 html.dark[data-ui-style='mybac'] .bento-card {
-  border-color: rgba(92, 145, 194, 0.22) !important;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.2), inset 0 1px rgba(197, 230, 255, 0.035);
+  border-color: rgba(148, 163, 184, 0.14) !important;
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.055);
 }
 
 html.dark[data-ui-style='mybac'] .bento-card:hover {
-  border-color: rgba(40, 195, 224, 0.38) !important;
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.24), 0 0 28px rgba(18, 170, 213, 0.07);
+  border-color: rgba(20, 184, 166, 0.34) !important;
+  box-shadow: 0 22px 48px -10px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 html.dark[data-ui-style='mybac'] input:not([type='range']):not([type='checkbox']),

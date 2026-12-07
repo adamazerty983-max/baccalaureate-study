@@ -17,14 +17,30 @@ const GoalsTab = lazy(() => tabLoaders.goals().then((m: any) => ({ default: m.Go
 const HabitsTab = lazy(() => tabLoaders.habits().then((m: any) => ({ default: m.HabitsTab })));
 const WeeklyReviewTab = lazy(() => tabLoaders.review().then((m: any) => ({ default: m.WeeklyReviewTab })));
 const SettingsTab = lazy(() => tabLoaders.settings().then((m: any) => ({ default: m.SettingsTab })));
+const PluginsTab = lazy(() => tabLoaders.plugins().then((m: any) => ({ default: m.PluginsTab })));
 
-import { FocusModeModal } from './components/shared/FocusModeModal';
-import { isBlockActiveNow, loadActiveFocusSession, saveActiveFocusSession, clearActiveFocusSession } from './utils/focusSession';
-import { KeyboardShortcutsModal } from './components/shared/KeyboardShortcutsModal';
-import { QuickAddModal } from './components/shared/QuickAddModal';
-import { DatabaseModal } from './components/shared/DatabaseModal';
+// Code-split heavy on-demand modals so they don't bloat the initial main bundle
+const FocusModeModal = lazy(() =>
+  import('./components/shared/FocusModeModal').then((m) => ({ default: m.FocusModeModal }))
+);
+const KeyboardShortcutsModal = lazy(() =>
+  import('./components/shared/KeyboardShortcutsModal').then((m) => ({ default: m.KeyboardShortcutsModal }))
+);
+const QuickAddModal = lazy(() =>
+  import('./components/shared/QuickAddModal').then((m) => ({ default: m.QuickAddModal }))
+);
+const DatabaseModal = lazy(() =>
+  import('./components/shared/DatabaseModal').then((m) => ({ default: m.DatabaseModal }))
+);
+const NotificationCenterModal = lazy(() =>
+  import('./components/shared/NotificationCenterModal').then((m) => ({ default: m.NotificationCenterModal }))
+);
+const CommandPaletteModal = lazy(() =>
+  import('./components/shared/CommandPaletteModal').then((m) => ({ default: m.CommandPaletteModal }))
+);
+
+import { findActiveTimeBlock, loadActiveFocusSession, saveActiveFocusSession, clearActiveFocusSession } from './utils/focusSession';
 import { LoadingScreen } from './components/shared/LoadingScreen';
-import { NotificationCenterModal } from './components/shared/NotificationCenterModal';
 import { NotificationPermissionBanner } from './components/shared/NotificationPermissionBanner';
 import { SystemNotificationHUD } from './components/shared/SystemNotificationHUD';
 import { UpdateBanner } from './components/shared/UpdateBanner';
@@ -32,15 +48,7 @@ import { useToast } from './components/shared/Toast';
 import { PlannerCursor } from './components/shared/PlannerCursor';
 import { OfflineBanner } from './components/shared/OfflineBanner';
 import { notificationService } from './services/notificationService';
-import { auth } from './lib/firebase';
-import {
-  initAuthListener,
-} from './services/firestoreService';
-import {
-  saveUserData as saveUserDataToSupabase,
-  subscribeToUserData,
-  DatabaseSyncState,
-} from './services/supabaseService';
+import type { DatabaseSyncState } from './services/supabaseService';
 
 import {
   AppLanguage,
@@ -102,9 +110,9 @@ export default function App() {
     };
   }, []);
 
-  // Idle background preloader for secondary tabs
+  // Idle background preloader for secondary tabs (starts after splash settles)
   useEffect(() => {
-    const cancel = startIdleTabPreloading(500);
+    const cancel = startIdleTabPreloading(2500);
     return () => cancel();
   }, []);
 
@@ -136,6 +144,7 @@ export default function App() {
 
   // Keyboard Shortcuts Modal State
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   // Quick Add Modal State
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
@@ -262,34 +271,61 @@ export default function App() {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // 1. Firebase Auth → Supabase Data Sync
+  // 1. Firebase Auth → Supabase Data Sync (dynamically loaded after initial paint)
   useEffect(() => {
+    let isCancelled = false;
+    let unsubscribeAuth: (() => void) | null = null;
     let unsubscribeSupabase: (() => void) | null = null;
 
-    const unsubscribeAuth = initAuthListener(
-      (user) => {
-        // Clean up previous Supabase subscription
-        if (unsubscribeSupabase) {
-          unsubscribeSupabase();
-          unsubscribeSupabase = null;
-        }
+    const bootTimer = setTimeout(async () => {
+      try {
+        const [{ initAuthListener }, { subscribeToUserData }] = await Promise.all([
+          import('./services/firestoreService'),
+          import('./services/supabaseService'),
+        ]);
+        if (isCancelled) return;
 
-        if (user) {
-          // Firebase auth succeeded → attach Supabase real-time listener
-          unsubscribeSupabase = subscribeToUserData(
-            user.uid,
-            (remoteData) => {
-              if (remoteData) {
-                setAppData((prev) => {
-                  const merged = mergeAppData(prev, remoteData);
-                  return merged === prev ? prev : merged;
-                });
-              }
-            },
-            (status) => {
+        unsubscribeAuth = initAuthListener(
+          (user) => {
+            currentUserIdRef.current = user?.uid ?? null;
+            // Clean up previous Supabase subscription
+            if (unsubscribeSupabase) {
+              unsubscribeSupabase();
+              unsubscribeSupabase = null;
+            }
+
+            if (user) {
+              // Firebase auth succeeded → attach Supabase real-time listener
+              unsubscribeSupabase = subscribeToUserData(
+                user.uid,
+                (remoteData) => {
+                  if (remoteData) {
+                    setAppData((prev) => {
+                      const merged = mergeAppData(prev, remoteData);
+                      return merged === prev ? prev : merged;
+                    });
+                  }
+                },
+                (status) => {
+                  setSyncState({
+                    ...status,
+                    // Inject Firebase user info so DatabaseModal can display name/uid/email
+                    currentUser: {
+                      uid: user.uid,
+                      email: user.email,
+                      displayName: user.displayName,
+                      isAnonymous: user.isAnonymous,
+                    },
+                  });
+                }
+              );
+
+              // Also set initial connected state with user info immediately
               setSyncState({
-                ...status,
-                // Inject Firebase user info so DatabaseModal can display name/uid/email
+                status: 'connected',
+                lastSyncedAt: null,
+                errorMessage: null,
+                isAnonymous: user.isAnonymous,
                 currentUser: {
                   uid: user.uid,
                   email: user.email,
@@ -297,43 +333,33 @@ export default function App() {
                   isAnonymous: user.isAnonymous,
                 },
               });
+            } else {
+              setSyncState({
+                status: 'offline',
+                lastSyncedAt: null,
+                errorMessage: null,
+                isAnonymous: true,
+                currentUser: null,
+              });
             }
-          );
-
-          // Also set initial connected state with user info immediately
-          setSyncState({
-            status: 'connected',
-            lastSyncedAt: null,
-            errorMessage: null,
-            isAnonymous: user.isAnonymous,
-            currentUser: {
-              uid: user.uid,
-              email: user.email,
-              displayName: user.displayName,
-              isAnonymous: user.isAnonymous,
-            },
-          });
-        } else {
-          setSyncState({
-            status: 'offline',
-            lastSyncedAt: null,
-            errorMessage: null,
-            isAnonymous: true,
-            currentUser: null,
-          });
-        }
-      },
-      (_remoteData) => {
-        // Firebase Firestore data callback — no longer used (Supabase handles data)
-      },
-      (_status) => {
-        // Firebase sync status — no longer used
+          },
+          (_remoteData) => {
+            // Firebase Firestore data callback — no longer used (Supabase handles data)
+          },
+          (_status) => {
+            // Firebase sync status — no longer used
+          }
+        );
+      } catch (err) {
+        console.warn('Deferred cloud sync init note:', err);
       }
-    );
+    }, 250);
 
     return () => {
+      isCancelled = true;
+      clearTimeout(bootTimer);
       if (unsubscribeSupabase) unsubscribeSupabase();
-      unsubscribeAuth();
+      if (unsubscribeAuth) unsubscribeAuth();
     };
   }, []);
 
@@ -390,14 +416,6 @@ export default function App() {
   const lastPushedRef = useRef<FullAppData | null>(null);
   const currentUserIdRef = useRef<string | null>(null);
 
-  // Track Firebase Auth user UID in a ref for use in auto-save
-  useEffect(() => {
-    const unsub = auth.onAuthStateChanged((u) => {
-      currentUserIdRef.current = u?.uid ?? null;
-    });
-    return unsub;
-  }, []);
-
   useEffect(() => {
     saveStoredAppData(appData);
 
@@ -407,7 +425,8 @@ export default function App() {
       const timer = setTimeout(async () => {
         try {
           lastPushedRef.current = appData;
-          await saveUserDataToSupabase(userId, appData);
+          const { saveUserData } = await import('./services/supabaseService');
+          await saveUserData(userId, appData);
           setSyncState((prev) => ({
             ...prev,
             status: 'synced',
@@ -426,6 +445,12 @@ export default function App() {
   // 4. Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+
       // Don't trigger if user is typing in input or textarea
       const target = e.target as HTMLElement;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
@@ -439,6 +464,7 @@ export default function App() {
 
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
+        setFocusClockNow(Date.now());
         setIsFocusModeOpen((prev) => !prev);
       } else if (e.key === '?' || e.key === '/') {
         e.preventDefault();
@@ -1011,12 +1037,19 @@ export default function App() {
     }
   }, []);
 
+  // Live clock tick so activeFocusBlock never goes stale as time crosses into/out of a block
+  const [focusClockNow, setFocusClockNow] = useState<number>(() => Date.now());
+  useEffect(() => {
+    setFocusClockNow(Date.now());
+    const interval = setInterval(() => setFocusClockNow(Date.now()), 15000);
+    return () => clearInterval(interval);
+  }, [isFocusModeOpen, isFocusMinimized]);
+
   // Active timeblock for Focus Mode: checks real-time status and date/day validity
   const activeFocusBlock = useMemo(() => {
     if (customFocusBlock) return customFocusBlock;
-    const now = new Date();
-    return appData.timeBlocks.find((b) => isBlockActiveNow(b, now)) || null;
-  }, [appData.timeBlocks, customFocusBlock]);
+    return findActiveTimeBlock(appData.timeBlocks, new Date(focusClockNow));
+  }, [appData.timeBlocks, customFocusBlock, focusClockNow]);
 
   // Start Focus Mode with optional preset subject
   const handleStartFocusMode = (subjectName?: string) => {
@@ -1060,6 +1093,7 @@ export default function App() {
         setCustomFocusBlock(null);
       }
     }
+    setFocusClockNow(Date.now());
     chimePlayer.playChime('modal_open');
     setIsFocusMinimized(false);
     setIsFocusModeOpen(true);
@@ -1136,6 +1170,7 @@ export default function App() {
             setIsQuickAddOpen(true);
           }}
           onOpenFocusMode={() => {
+            setFocusClockNow(Date.now());
             chimePlayer.playChime('modal_open');
             setIsFocusMinimized(false);
             setIsFocusModeOpen(true);
@@ -1158,6 +1193,7 @@ export default function App() {
           onOpenNotifications={() => {
             setIsNotificationCenterOpen(true);
           }}
+          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
         />
 
         {/* Desktop Application Auto-Update Banner (Electron only) */}
@@ -1172,7 +1208,7 @@ export default function App() {
         {/* Tab View Container with View Transitions API isolation */}
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 main-tab-content">
           {visitedTabs.has('dashboard') && (
-            <div className={activeTab === 'dashboard' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'dashboard'}>
+            <div className={activeTab === 'dashboard' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'dashboard'}>
               <Dashboard
                 appData={appData}
                 language={language}
@@ -1182,6 +1218,7 @@ export default function App() {
                 onAddTask={handleAddTask}
                 onDeleteTask={handleDeleteTask}
                 onOpenFocusMode={() => {
+                  setFocusClockNow(Date.now());
                   chimePlayer.playChime('modal_open');
                   setIsFocusMinimized(false);
                   setIsFocusModeOpen(true);
@@ -1197,7 +1234,7 @@ export default function App() {
           )}
 
           {visitedTabs.has('tasks') && (
-            <div className={activeTab === 'tasks' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'tasks'}>
+            <div className={activeTab === 'tasks' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'tasks'}>
               <Suspense fallback={<TabLoadingSkeleton />}>
                 <TasksTab
                   tasks={appData.tasks || []}
@@ -1213,9 +1250,10 @@ export default function App() {
           )}
 
           {visitedTabs.has('quizzes') && (
-            <div className={activeTab === 'quizzes' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'quizzes'}>
+            <div className={activeTab === 'quizzes' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'quizzes'}>
               <Suspense fallback={<TabLoadingSkeleton />}>
                 <QuizzesTab
+                  language={language}
                   quizzes={appData.quizzes}
                   onAddQuiz={handleAddQuiz}
                   onUpdateQuiz={handleUpdateQuiz}
@@ -1227,9 +1265,10 @@ export default function App() {
           )}
 
           {visitedTabs.has('homework') && (
-            <div className={activeTab === 'homework' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'homework'}>
+            <div className={activeTab === 'homework' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'homework'}>
               <Suspense fallback={<TabLoadingSkeleton />}>
                 <HomeworkTab
+                  language={language}
                   homework={appData.homework}
                   onAddHomework={handleAddHomework}
                   onUpdateHomework={handleUpdateHomework}
@@ -1241,7 +1280,7 @@ export default function App() {
           )}
 
           {visitedTabs.has('notes') && (
-            <div className={activeTab === 'notes' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'notes'}>
+            <div className={activeTab === 'notes' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'notes'}>
               <Suspense fallback={<TabLoadingSkeleton />}>
                 <LectureNotesTab
                   notes={appData.notes}
@@ -1255,7 +1294,7 @@ export default function App() {
           )}
 
           {visitedTabs.has('timeblocking') && (
-            <div className={activeTab === 'timeblocking' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'timeblocking'}>
+            <div className={activeTab === 'timeblocking' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'timeblocking'}>
               <Suspense fallback={<TabLoadingSkeleton />}>
                 <TimeBlockingTab
                   timeBlocks={appData.timeBlocks}
@@ -1271,7 +1310,7 @@ export default function App() {
           )}
 
           {visitedTabs.has('revision') && (
-            <div className={activeTab === 'revision' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'revision'}>
+            <div className={activeTab === 'revision' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'revision'}>
               <Suspense fallback={<TabLoadingSkeleton />}>
                 <RevisionTab
                   lessons={appData.lessons || []}
@@ -1285,7 +1324,7 @@ export default function App() {
           )}
 
           {visitedTabs.has('average') && (
-            <div className={activeTab === 'average' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'average'}>
+            <div className={activeTab === 'average' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'average'}>
               <Suspense fallback={<TabLoadingSkeleton />}>
                 <AverageTab
                   grades={appData.grades || []}
@@ -1299,7 +1338,7 @@ export default function App() {
           )}
 
           {visitedTabs.has('goals') && (
-            <div className={activeTab === 'goals' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'goals'}>
+            <div className={activeTab === 'goals' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'goals'}>
               <Suspense fallback={<TabLoadingSkeleton />}>
                 <GoalsTab
                   goals={appData.goals || []}
@@ -1313,7 +1352,7 @@ export default function App() {
           )}
 
           {visitedTabs.has('habits') && (
-            <div className={activeTab === 'habits' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'habits'}>
+            <div className={activeTab === 'habits' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'habits'}>
               <Suspense fallback={<TabLoadingSkeleton />}>
                 <HabitsTab
                   habits={appData.habits || []}
@@ -1331,7 +1370,7 @@ export default function App() {
           )}
 
           {visitedTabs.has('review') && (
-            <div className={activeTab === 'review' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'review'}>
+            <div className={activeTab === 'review' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'review'}>
               <Suspense fallback={<TabLoadingSkeleton />}>
                 <WeeklyReviewTab
                   appData={appData}
@@ -1346,8 +1385,20 @@ export default function App() {
             </div>
           )}
 
+          {visitedTabs.has('plugins') && (
+            <div className={activeTab === 'plugins' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'plugins'}>
+              <Suspense fallback={<TabLoadingSkeleton />}>
+                <PluginsTab
+                  plugins={appData.settings.plugins || []}
+                  language={language}
+                  onChange={(plugins) => handleUpdateSettings({ plugins })}
+                />
+              </Suspense>
+            </div>
+          )}
+
           {visitedTabs.has('settings') && (
-            <div className={activeTab === 'settings' ? 'w-full' : 'hidden'} aria-hidden={activeTab !== 'settings'}>
+            <div className={activeTab === 'settings' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'settings'}>
               <Suspense fallback={<TabLoadingSkeleton />}>
                 <SettingsTab
                   settings={appData.settings}
@@ -1356,6 +1407,7 @@ export default function App() {
                   onUpdateSettings={handleUpdateSettings}
                   onImportData={handleImportData}
                   onResetData={handleResetData}
+                  onNavigateToPlugins={() => handleNavigateTab('plugins')}
                   syncState={syncState}
                   onOpenDatabaseModal={() => {
                     chimePlayer.playChime('modal_open');
@@ -1369,78 +1421,132 @@ export default function App() {
       </div>
 
       {/* 3. Deep Focus Mode Modal & PIP Widget */}
-      <FocusModeModal
-        isOpen={isFocusModeOpen}
-        isMinimized={isFocusMinimized}
-        activeBlock={activeFocusBlock}
-        language={language}
-        onClose={() => {
-          chimePlayer.playChime('modal_close');
-          setIsFocusModeOpen(false);
-        }}
-        onToggleMinimize={() => setIsFocusMinimized(!isFocusMinimized)}
-        onCompleteBlock={handleToggleBlockComplete}
-        onLogCustomSession={handleLogCustomSession}
-        onStartCustomSession={(block) => setCustomFocusBlock(block)}
-        onDiscardSession={() => {
-          setCustomFocusBlock(null);
-          clearActiveFocusSession();
-        }}
-        onNavigateToPlanning={() => {
-          setIsFocusModeOpen(false);
-          handleNavigateTab('timeblocking');
-        }}
-      />
+      {(isFocusModeOpen || isFocusMinimized) && (
+        <Suspense fallback={null}>
+          <FocusModeModal
+            isOpen={isFocusModeOpen}
+            isMinimized={isFocusMinimized}
+            activeBlock={activeFocusBlock}
+            language={language}
+            onClose={() => {
+              chimePlayer.playChime('modal_close');
+              setIsFocusModeOpen(false);
+            }}
+            onToggleMinimize={() => setIsFocusMinimized(!isFocusMinimized)}
+            onCompleteBlock={handleToggleBlockComplete}
+            onLogCustomSession={handleLogCustomSession}
+            onStartCustomSession={(block) => setCustomFocusBlock(block)}
+            onDiscardSession={() => {
+              setCustomFocusBlock(null);
+              clearActiveFocusSession();
+            }}
+            onNavigateToPlanning={() => {
+              setIsFocusModeOpen(false);
+              handleNavigateTab('timeblocking');
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* 4. Keyboard Shortcuts Modal */}
-      <KeyboardShortcutsModal
-        isOpen={isShortcutsOpen}
-        language={language}
-        onClose={() => {
-          chimePlayer.playChime('modal_close');
-          setIsShortcutsOpen(false);
-        }}
-      />
+      {isShortcutsOpen && (
+        <Suspense fallback={null}>
+          <KeyboardShortcutsModal
+            isOpen={isShortcutsOpen}
+            language={language}
+            onClose={() => {
+              chimePlayer.playChime('modal_close');
+              setIsShortcutsOpen(false);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {/* 4b. Global ⌘K Command Palette (Kokonut UI ActionSearchBar) */}
+      {isCommandPaletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPaletteModal
+            isOpen={isCommandPaletteOpen}
+            language={language}
+            soundEnabled={appData.settings.chimeSoundEnabled}
+            onClose={() => setIsCommandPaletteOpen(false)}
+            onNavigateTab={handleNavigateTab}
+            onOpenQuickAdd={() => {
+              chimePlayer.playChime('modal_open');
+              setQuickAddDefaultType('task');
+              setIsQuickAddOpen(true);
+            }}
+            onOpenFocusMode={() => {
+              setFocusClockNow(Date.now());
+              chimePlayer.playChime('modal_open');
+              setIsFocusMinimized(false);
+              setIsFocusModeOpen(true);
+            }}
+            onOpenDatabaseModal={() => {
+              chimePlayer.playChime('modal_open');
+              setIsDatabaseModalOpen(true);
+            }}
+            onOpenShortcuts={() => {
+              chimePlayer.playChime('modal_open');
+              setIsShortcutsOpen(true);
+            }}
+            onToggleSound={handleToggleSound}
+            onChangeLanguage={handleChangeLanguage}
+          />
+        </Suspense>
+      )}
 
       {/* 5. Universal Quick Add Modal */}
-      <QuickAddModal
-        isOpen={isQuickAddOpen}
-        onClose={() => {
-          chimePlayer.playChime('modal_close');
-          setIsQuickAddOpen(false);
-        }}
-        defaultType={quickAddDefaultType}
-        onAddTask={handleAddTask}
-        onAddQuiz={handleAddQuiz}
-        onAddHomework={handleAddHomework}
-        onAddNote={handleAddNote}
-        onAddTimeBlock={handleAddTimeBlock}
-      />
+      {isQuickAddOpen && (
+        <Suspense fallback={null}>
+          <QuickAddModal
+            isOpen={isQuickAddOpen}
+            onClose={() => {
+              chimePlayer.playChime('modal_close');
+              setIsQuickAddOpen(false);
+            }}
+            defaultType={quickAddDefaultType}
+            onAddTask={handleAddTask}
+            onAddQuiz={handleAddQuiz}
+            onAddHomework={handleAddHomework}
+            onAddNote={handleAddNote}
+            onAddTimeBlock={handleAddTimeBlock}
+          />
+        </Suspense>
+      )}
 
       {/* 6. Cloud Database & Sync Modal */}
-      <DatabaseModal
-        isOpen={isDatabaseModalOpen}
-        onClose={() => {
-          chimePlayer.playChime('modal_close');
-          setIsDatabaseModalOpen(false);
-        }}
-        syncState={syncState}
-        appData={appData}
-        language={language}
-        onDataLoaded={(loadedData) => setAppData(loadedData)}
-      />
+      {isDatabaseModalOpen && (
+        <Suspense fallback={null}>
+          <DatabaseModal
+            isOpen={isDatabaseModalOpen}
+            onClose={() => {
+              chimePlayer.playChime('modal_close');
+              setIsDatabaseModalOpen(false);
+            }}
+            syncState={syncState}
+            appData={appData}
+            language={language}
+            onDataLoaded={(loadedData) => setAppData(loadedData)}
+          />
+        </Suspense>
+      )}
 
       {/* 7. In-App Notification Center Modal */}
-      <NotificationCenterModal
-        isOpen={isNotificationCenterOpen}
-        onClose={() => setIsNotificationCenterOpen(false)}
-        notifications={inAppNotifications}
-        language={language}
-        onMarkAsRead={(id) => notificationService.markAsRead(id)}
-        onMarkAllAsRead={() => notificationService.markAllAsRead()}
-        onClearAll={() => notificationService.clearAll()}
-        onNavigateTab={(tab) => handleNavigateTab(tab)}
-      />
+      {isNotificationCenterOpen && (
+        <Suspense fallback={null}>
+          <NotificationCenterModal
+            isOpen={isNotificationCenterOpen}
+            onClose={() => setIsNotificationCenterOpen(false)}
+            notifications={inAppNotifications}
+            language={language}
+            onMarkAsRead={(id) => notificationService.markAsRead(id)}
+            onMarkAllAsRead={() => notificationService.markAllAsRead()}
+            onClearAll={() => notificationService.clearAll()}
+            onNavigateTab={(tab) => handleNavigateTab(tab)}
+          />
+        </Suspense>
+      )}
 
       {/* 8. On-Screen Floating System Notification HUD (Dynamic Island Banner) */}
       <SystemNotificationHUD

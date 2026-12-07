@@ -109,8 +109,6 @@ export function saveStoredAppData(data: FullAppData): void {
   }
 }
 
-import { saveStudyRoom, loadStudyRoom } from '../services/supabaseService';
-
 /**
  * Cloud Synchronization Client
  * Communicates with Supabase Database by Sync Room Code
@@ -127,6 +125,7 @@ export async function syncWithCloud(
 
   // 1. Try Supabase First
   try {
+    const { saveStudyRoom, loadStudyRoom } = await import('../services/supabaseService');
     const remoteResult = await loadStudyRoom(code);
     let resolvedData = localData;
 

@@ -13,6 +13,7 @@ export const tabLoaders: Record<Exclude<MainTabType, 'dashboard'>, () => Promise
   habits: () => import('../components/tabs/HabitsTab'),
   review: () => import('../components/tabs/WeeklyReviewTab'),
   settings: () => import('../components/tabs/SettingsTab'),
+  plugins: () => import('../components/tabs/PluginsTab'),
 };
 
 // Track which tabs have already been loaded or triggered
@@ -46,6 +47,7 @@ export function startIdleTabPreloading(delayMs = 800): () => void {
     'notes',
     'habits',
     'settings',
+    'plugins',
     'average',
     'revision',
     'goals',

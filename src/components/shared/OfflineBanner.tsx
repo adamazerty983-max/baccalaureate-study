@@ -39,19 +39,20 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({ language }) => {
   }
 
   return (
-    <div
-      className={`
-        sticky top-0 z-30 w-full px-4 py-2.5
-        ${status.isOnline
-          ? 'bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800/50'
-          : 'bg-red-50 dark:bg-red-950/30 border-b border-red-200 dark:border-red-800/50'
-        }
-        transition-all duration-300
-      `}
-      role="alert"
-      aria-live="polite"
-    >
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+    <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3">
+      <div
+        className={`
+          w-full px-4 py-2.5 rounded-2xl border backdrop-blur-md shadow-xs
+          ${status.isOnline
+            ? 'bg-amber-50/90 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/40'
+            : 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-800/40'
+          }
+          transition-all duration-300
+        `}
+        role="alert"
+        aria-live="polite"
+      >
+        <div className="flex items-center justify-between gap-3">
         {/* Left: Icon + Message */}
         <div className="flex items-center gap-3">
           {status.isOnline ? (
@@ -120,13 +121,14 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({ language }) => {
         )}
 
         {!status.isOnline && (
-          <div className="flex items-center gap-2">
-            <WifiOff className="w-4 h-4 text-red-600 dark:text-red-400" />
-            <span className="text-xs font-medium text-red-700 dark:text-red-300">
+          <div className="flex items-center gap-2 shrink-0">
+            <WifiOff className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+            <span className="text-xs font-medium text-rose-700 dark:text-rose-300">
               {isAr ? 'لا يوجد اتصال' : 'Aucune connexion'}
             </span>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

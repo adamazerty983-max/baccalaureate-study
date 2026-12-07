@@ -1107,7 +1107,7 @@ export const WeeklyReviewTab: React.FC<WeeklyReviewTabProps> = ({
   return (
     <div className="space-y-6 pb-20 select-none">
       {/* 1. TOP HEADER & MAIN VIEW SWITCHER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 analytics-panel p-5">
         <div>
           <div className="flex items-center gap-2">
             <span className="p-2 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400">
@@ -1399,7 +1399,7 @@ export const WeeklyReviewTab: React.FC<WeeklyReviewTabProps> = ({
           {/* Subject-by-Subject Hours Breakdown and Grade Progression */}
           <div className="order-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left: Conic Donut Chart + Subject List */}
-            <div className="lg:col-span-5 bg-white dark:bg-[#1A2535] p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="lg:col-span-5 analytics-panel p-5 rounded-2xl space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
                   <PieChart className="w-4 h-4 text-teal-500" />
@@ -2107,7 +2107,7 @@ export const WeeklyReviewTab: React.FC<WeeklyReviewTabProps> = ({
           {/* 4 Monthly KPI Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Total Monthly Hours */}
-            <div className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div className="analytics-panel p-5 flex flex-col justify-between">
               <span className="text-xs font-bold uppercase text-slate-500">
                 {t('wr_monthly_hours') || (isAr ? 'ساعات الدراسة هذا الشهر' : 'Heures d\'étude ce mois')}
               </span>
@@ -2136,7 +2136,7 @@ export const WeeklyReviewTab: React.FC<WeeklyReviewTabProps> = ({
             </div>
 
             {/* Daily Average */}
-            <div className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div className="analytics-panel p-5 flex flex-col justify-between">
               <span className="text-xs font-bold uppercase text-slate-500">
                 {t('wr_monthly_avg') || (isAr ? 'المعدل اليومي' : 'Moyenne quotidienne')}
               </span>
@@ -2152,7 +2152,7 @@ export const WeeklyReviewTab: React.FC<WeeklyReviewTabProps> = ({
             </div>
 
             {/* Completed Sessions */}
-            <div className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div className="analytics-panel p-5 flex flex-col justify-between">
               <span className="text-xs font-bold uppercase text-slate-500">
                 {t('wr_monthly_sessions') || (isAr ? 'الحصص المكتملة' : 'Sessions terminées')}
               </span>
@@ -2168,7 +2168,7 @@ export const WeeklyReviewTab: React.FC<WeeklyReviewTabProps> = ({
             </div>
 
             {/* Top Studied Subject in Month */}
-            <div className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div className="analytics-panel p-5 flex flex-col justify-between">
               <span className="text-xs font-bold uppercase text-slate-500">{t('wr_top_subj')}</span>
               <div className="my-2 truncate">
                 <span className="text-lg font-black font-['Outfit'] text-amber-600 dark:text-amber-400 truncate block">
@@ -2184,7 +2184,7 @@ export const WeeklyReviewTab: React.FC<WeeklyReviewTabProps> = ({
           {/* Monthly Charts & Subject Breakdown */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left: Conic Donut Chart + Subject List */}
-            <div className="lg:col-span-5 bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="lg:col-span-5 analytics-panel p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
                   <PieChart className="w-4 h-4 text-teal-500" />
@@ -2236,7 +2236,7 @@ export const WeeklyReviewTab: React.FC<WeeklyReviewTabProps> = ({
             </div>
 
             {/* Right: Week-by-Week Trajectory in Month */}
-            <div className="lg:col-span-7 bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="lg:col-span-7 analytics-panel p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-teal-500" />
@@ -2347,7 +2347,7 @@ export const WeeklyReviewTab: React.FC<WeeklyReviewTabProps> = ({
           </div>
 
           {/* Monthly Reflection Journal Form */}
-          <div className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+          <div className="analytics-panel p-5 space-y-4">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-teal-500" />
               <span>{t('wr_monthly_journal') || (isAr ? 'دفتر التقييم والتخطيط الشهري' : 'Journal de Réflexion Mensuel')}</span>
@@ -2459,7 +2459,7 @@ export const WeeklyReviewTab: React.FC<WeeklyReviewTabProps> = ({
       {/* 4. VIEW 3: ACHIEVEMENTS & TROPHIES GALLERY */}
       {/* ========================================================================= */}
       {activeReviewView === 'trophies' && (
-        <div className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="analytics-panel p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Trophy className="w-4 h-4 text-amber-500" />

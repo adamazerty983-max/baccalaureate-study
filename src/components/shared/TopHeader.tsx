@@ -15,7 +15,10 @@ import {
   User,
   LogOut,
   Bell,
+  Search,
 } from 'lucide-react';
+import CommandButton from '../kokonutui/command-button';
+import GradientButton from '../kokonutui/gradient-button';
 import { AppLanguage, AppSettings } from '../../types';
 import { ALL_NAV_TABS, MainTabType } from './Sidebar';
 import { getT } from '../../utils/i18n';
@@ -41,6 +44,7 @@ interface TopHeaderProps {
   daysRemaining: number;
   unreadNotificationCount?: number;
   onOpenNotifications?: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
@@ -61,6 +65,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   daysRemaining,
   unreadNotificationCount = 0,
   onOpenNotifications,
+  onOpenCommandPalette,
 }) => {
   const t = getT(language);
   const isAr = language === 'ar';
@@ -81,68 +86,153 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const isConnected = syncState?.status === 'synced' || syncState?.status === 'connected';
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#1A2535]/95 border-b border-slate-200/80 dark:border-slate-800 transition-colors">
-      <div className="px-4 sm:px-6">
-        <div className="flex items-center justify-between h-16 gap-3">
-          {/* Left: Hamburger & Current View Title */}
-          <div className="flex items-center gap-3 min-w-0">
-            {/* World-class Animated 3-Bar Hamburger Button */}
+    <header className="sticky top-0 z-30 bg-white/85 dark:bg-[#07111F]/85 backdrop-blur-xl border-b border-slate-200/70 dark:border-white/[0.07] transition-colors">
+      <div className="px-3 sm:px-5 lg:px-6">
+        <div className="flex items-center justify-between h-16 gap-2 sm:gap-3 min-w-0">
+          {/* Zone 1: Navigation Trigger & Current View Title */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
+            {/* Animated 3-Bar Mobile Hamburger */}
             <button
+              type="button"
               onClick={() => {
                 chimePlayer.playChime('click');
                 onOpenMobileSidebar();
               }}
               aria-label={isMobileSidebarOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
               aria-expanded={isMobileSidebarOpen}
-              className="md:hidden relative w-10 h-10 flex flex-col items-center justify-center gap-[5px] rounded-xl text-slate-600 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-teal-50 dark:hover:bg-slate-800/80 active:scale-90 border border-slate-200 dark:border-slate-700 transition-all duration-200 shrink-0 group shadow-xs cursor-pointer"
+              className="md:hidden relative w-9 h-9 flex flex-col items-center justify-center gap-[4.5px] rounded-xl text-slate-600 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-teal-50 dark:hover:bg-white/[0.06] active:scale-90 border border-slate-200/80 dark:border-white/[0.09] bg-slate-50/70 dark:bg-white/[0.03] transition-all duration-200 shrink-0 group cursor-pointer"
             >
               <span
                 className={`block h-[2px] rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] origin-center ${isMobileSidebarOpen
-                    ? 'w-5 rotate-45 translate-y-[7px]'
-                    : 'w-5 group-hover:scale-x-110'
+                    ? 'w-4 rotate-45 translate-y-[6.5px]'
+                    : 'w-4 group-hover:scale-x-110'
                   }`}
               />
               <span
                 className={`block h-[2px] rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isMobileSidebarOpen
-                    ? 'w-5 opacity-0 scale-x-50'
-                    : 'w-4 self-start ms-1 group-hover:w-5'
+                    ? 'w-4 opacity-0 scale-x-50'
+                    : 'w-3 self-start ms-2 group-hover:w-4'
                   }`}
               />
               <span
                 className={`block h-[2px] rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] origin-center ${isMobileSidebarOpen
-                    ? 'w-5 -rotate-45 -translate-y-[7px]'
-                    : 'w-5 group-hover:scale-x-110'
+                    ? 'w-4 -rotate-45 -translate-y-[6.5px]'
+                    : 'w-4 group-hover:scale-x-110'
                   }`}
               />
             </button>
 
             <button
+              type="button"
               onClick={onToggleSidebar}
-              className="hidden md:flex p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors shrink-0"
+              className="hidden md:flex w-9 h-9 items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.09] bg-slate-50/70 dark:bg-white/[0.03] transition-colors shrink-0 cursor-pointer"
               title="Menu latéral"
             >
               <PanelLeft className="w-4 h-4" />
             </button>
 
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center border border-teal-500/20 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-400 flex items-center justify-center border border-teal-500/25 shrink-0">
                 <Icon className="w-4 h-4" />
               </div>
-              <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-black font-['Outfit'] text-slate-900 dark:text-white truncate">
-                  {t(currentTab.labelKey)}
-                </h1>
-              </div>
+              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate tracking-tight whitespace-nowrap max-w-[115px] sm:max-w-[180px] lg:max-w-none">
+                {t(currentTab.labelKey)}
+              </h1>
             </div>
           </div>
 
-          {/* Right: User Account, Status & Action Group */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {/* 1. User Account & Cloud Sync Pill (Unified) */}
+          {/* Zone 2 & 3: Grouped Utility Dock + Account + Primary CTAs (never wraps or clips) */}
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0 shrink-0">
+            {/* Unified Kokonut UI Utility Dock Pill */}
+            <div className="flex items-center gap-0.5 p-1 rounded-2xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.08] shrink-0">
+              {onOpenCommandPalette && (
+                <CommandButton
+                  type="button"
+                  shortcut="mod+k"
+                  global={false}
+                  onClick={() => {
+                    chimePlayer.playChime('click');
+                    onOpenCommandPalette();
+                  }}
+                  keycapsClassName="hidden lg:flex [&>kbd]:h-5 [&>kbd]:min-w-5 [&>kbd]:text-[10px] [&>kbd]:bg-white/90 [&>kbd]:dark:bg-white/[0.08] [&>kbd]:border-slate-200 [&>kbd]:dark:border-white/10"
+                  className="h-7.5 px-2 lg:px-2.5 py-0 gap-1.5 rounded-xl border-0 bg-transparent dark:bg-transparent hover:bg-white dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 text-xs font-medium shadow-none"
+                  title={isAr ? 'بحث سريع وانتقال (Ctrl+K)' : 'Palette de commandes (Ctrl+K / ⌘K)'}
+                  aria-label={isAr ? 'بحث سريع' : 'Recherche rapide'}
+                >
+                  <Search className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                  <span className="hidden xl:inline text-slate-500 dark:text-slate-300 whitespace-nowrap">
+                    {isAr ? 'بحث...' : 'Aller à...'}
+                  </span>
+                </CommandButton>
+              )}
+
+              <div className="w-px h-4 bg-slate-200/80 dark:bg-white/[0.08] mx-0.5 hidden sm:block" />
+
+              <button
+                type="button"
+                onClick={handleRefreshClick}
+                className={`h-7.5 w-7.5 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-white dark:hover:bg-white/[0.08] transition-all shrink-0 cursor-pointer ${
+                  isRefreshing ? 'animate-spin text-teal-600' : ''
+                }`}
+                title={isAr ? 'تحديث ومزامنة البيانات' : "Rafraîchir et actualiser l'application"}
+                aria-label={isAr ? 'تحديث' : 'Rafraîchir'}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+
+              {!(syncState?.currentUser && !syncState.currentUser.isAnonymous) && onOpenDatabaseModal && (
+                <button
+                  type="button"
+                  onClick={onOpenDatabaseModal}
+                  className="relative h-7.5 flex items-center gap-1.5 px-2 rounded-xl text-slate-500 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-white dark:hover:bg-white/[0.08] text-xs font-semibold transition-all shrink-0 cursor-pointer"
+                  title="Base de données Cloud Firebase / Supabase"
+                  aria-label="Cloud DB"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
+                  <Database className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                  <span className="hidden 2xl:inline whitespace-nowrap">
+                    {isAr ? 'السحابة' : 'Cloud'}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  chimePlayer.playChime('click');
+                  if (onOpenNotifications) {
+                    onOpenNotifications();
+                  }
+                }}
+                className="relative h-7.5 w-7.5 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-white dark:hover:bg-white/[0.08] transition-all shrink-0 cursor-pointer"
+                title={t('notif_center_title')}
+                aria-label={t('notif_center_title')}
+              >
+                <Bell className="w-3.5 h-3.5" />
+                {unreadNotificationCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-teal-500 text-white font-black text-[9px] tabular-nums shadow-xs">
+                    {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenShortcuts}
+                className="hidden xl:flex h-7.5 w-7.5 items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/[0.08] transition-colors shrink-0 cursor-pointer"
+                title="Guide des raccourcis clavier (Touche ?)"
+                aria-label="Raccourcis clavier"
+              >
+                <Keyboard className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Unified Google Account Pill */}
             {syncState?.currentUser && !syncState.currentUser.isAnonymous ? (
               <button
+                type="button"
                 onClick={onOpenDatabaseModal}
-                className="h-9 flex items-center gap-2 px-2.5 rounded-xl border border-teal-500/30 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100/80 dark:hover:bg-teal-900/50 text-slate-800 dark:text-slate-200 text-xs font-bold transition-all shadow-xs group"
+                className="h-9 flex items-center gap-2 px-2.5 rounded-xl border border-teal-500/30 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100/80 dark:hover:bg-teal-900/50 text-slate-800 dark:text-slate-200 text-xs font-bold whitespace-nowrap shrink-0 transition-all shadow-2xs cursor-pointer"
                 title={isAr ? 'حساب Google وحالة المزامنة السحابية' : 'Compte Google & Synchronisation Cloud active'}
               >
                 {syncState.currentUser.photoURL ? (
@@ -161,113 +251,49 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                         : 'U'}
                   </div>
                 )}
-                <span className="hidden md:inline max-w-[110px] truncate text-slate-900 dark:text-white font-medium">
+                <span className="hidden lg:inline max-w-[110px] truncate text-slate-900 dark:text-white font-medium">
                   {syncState.currentUser.displayName || syncState.currentUser.email?.split('@')[0] || 'Connecté'}
                 </span>
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span
-                    className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isConnected ? 'bg-emerald-400' : 'bg-amber-400'
-                      }`}
-                  ></span>
-                  <span
-                    className={`relative inline-flex rounded-full h-2 w-2 ${isConnected ? 'bg-emerald-500' : 'bg-amber-500'
-                      }`}
-                  ></span>
-                </span>
+                <span className={`inline-flex rounded-full h-2 w-2 shrink-0 ${isConnected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
               </button>
             ) : (
-              <div className="flex items-center gap-1.5">
-                <GoogleAuthButton variant="header" language={language} />
-                {onOpenDatabaseModal && (
-                  <button
-                    onClick={onOpenDatabaseModal}
-                    className="h-9 hidden sm:flex items-center gap-1.5 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all text-slate-700 dark:text-slate-300 text-xs font-bold"
-                    title="Base de données Cloud Firebase Firestore"
-                  >
-                    <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-                    </span>
-                    <Database className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                    <span className="hidden xl:inline">
-                      {isAr ? 'قاعدة البيانات' : 'Cloud DB'}
-                    </span>
-                  </button>
-                )}
-              </div>
+              <GoogleAuthButton variant="header" language={language} />
             )}
 
-            {/* 2. Manual Refresh / Sync Button */}
-            <button
-              onClick={handleRefreshClick}
-              className={`h-9 w-9 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-all shrink-0 ${isRefreshing ? 'animate-spin text-teal-600' : ''
-                }`}
-              title={isAr ? 'تحديث ومزامنة البيانات' : "Rafraîchir et actualiser l'application"}
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-
-            {/* Subtle Vertical Divider */}
-            <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
-
-            {/* 3. Countdown Badge */}
-            <div className="hidden sm:flex h-9 items-center gap-2 px-3 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping shrink-0" />
+            {/* Countdown Badge (wide screens only to prevent header crowding) */}
+            <div className="hidden 2xl:flex h-9 items-center gap-2 px-3 rounded-xl text-xs font-bold tabular-nums whitespace-nowrap bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
               <Clock className="w-3.5 h-3.5 shrink-0" />
               <span>
                 <strong>{daysRemaining}</strong> {t('days')}
               </span>
             </div>
 
-            {/* 4. Focus Mode Trigger */}
-            <button
-              onClick={onOpenFocusMode}
-              className="h-9 flex items-center gap-1.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white text-xs font-bold shadow-sm shadow-amber-500/20 transition-transform active:scale-95 shrink-0"
-              title="Lancer le mode concentration (Touche F)"
-            >
-              <Zap className="w-3.5 h-3.5 fill-white shrink-0" />
-              <span className="hidden sm:inline">Focus</span>
-            </button>
-
-            {/* 4b. Notification Center Bell Trigger */}
+            {/* Focus Mode Trigger */}
             <button
               type="button"
-              onClick={() => {
-                chimePlayer.playChime('click');
-                if (onOpenNotifications) {
-                  onOpenNotifications();
-                }
-              }}
-              className="relative h-9 w-9 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-all shrink-0 cursor-pointer"
-              title={t('notif_center_title')}
-              aria-label={t('notif_center_title')}
+              onClick={onOpenFocusMode}
+              className="h-9 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white text-xs font-bold whitespace-nowrap shadow-xs shadow-amber-500/20 transition-all active:scale-95 shrink-0 cursor-pointer"
+              title="Lancer le mode concentration (Touche F)"
+              aria-label="Focus"
             >
-              <Bell className="w-4 h-4" />
-              {unreadNotificationCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-teal-500 text-white font-black text-[9px] shadow-sm">
-                  {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                </span>
-              )}
+              <Zap className="w-3.5 h-3.5 fill-white shrink-0" />
+              <span className="hidden lg:inline">Focus</span>
             </button>
 
-            {/* 5. Keyboard Shortcuts Trigger */}
-            <button
-              onClick={onOpenShortcuts}
-              className="hidden xl:flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors shrink-0"
-              title="Guide des raccourcis clavier (Touche ?)"
-            >
-              <Keyboard className="w-4 h-4" />
-            </button>
-
-            {/* 6. Quick Add Button */}
-            <button
+            {/* Primary Quick Add CTA via Kokonut UI GradientButton */}
+            <GradientButton
+              type="button"
+              variant="emerald"
               onClick={onOpenQuickAdd}
-              className="h-9 flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-500 active:scale-95 transition-all shadow-sm shadow-teal-500/20 shrink-0"
+              icon={<Plus className="w-3.5 h-3.5 shrink-0" />}
+              className="h-9 rounded-xl px-2.5 sm:px-3.5 whitespace-nowrap shrink-0 cursor-pointer"
               title="Ajout rapide (+)"
+              aria-label={t('add')}
             >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">{t('add')}</span>
-            </button>
+              <span className="hidden sm:inline text-xs font-bold tracking-normal">
+                {t('add')}
+              </span>
+            </GradientButton>
           </div>
         </div>
       </div>

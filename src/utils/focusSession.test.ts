@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   getBlockTimestamps,
   isBlockActiveNow,
+  findActiveTimeBlock,
   calculateFocusProgress,
   saveActiveFocusSession,
   loadActiveFocusSession,
@@ -173,6 +174,55 @@ describe('Focus Session Real-Time Calculation & Persistence', () => {
       };
 
       expect(isBlockActiveNow(block, now)).toBe(false);
+    });
+
+    it('returns true for post-midnight blocks (24:00-25:30) checked at 00:30 next day', () => {
+      // Saturday 2026-09-26 (day 6) late-night block 24:00-25:30 checked at Sunday 2026-09-27 00:30
+      const now = new Date('2026-09-27T00:30:00');
+      const block: TimeBlock = {
+        id: 'tb-late',
+        title: 'Physique',
+        subject: 'Physique-Chimie',
+        startTime: '24:00',
+        endTime: '25:30',
+        dayOfWeek: 6,
+        dateKey: '2026-09-26',
+        isCompleted: false,
+        type: 'study',
+      };
+
+      expect(isBlockActiveNow(block, now)).toBe(true);
+      const { startMs, durationSeconds } = getBlockTimestamps(block, now);
+      const progress = calculateFocusProgress(startMs, durationSeconds, { nowMs: now.getTime() });
+      expect(durationSeconds).toBe(90 * 60);
+      expect(progress.elapsedSeconds).toBe(30 * 60);
+      expect(progress.remainingSeconds).toBe(60 * 60);
+    });
+
+    it('prioritizes active study blocks over overlapping activity stickers', () => {
+      const now = new Date('2026-09-27T10:15:00');
+      const sticker: TimeBlock = {
+        id: 'tb-break',
+        title: 'Pause',
+        subject: 'Pause',
+        startTime: '10:00',
+        endTime: '10:30',
+        dayOfWeek: 0,
+        isCompleted: false,
+        type: 'sticker_activity',
+      };
+      const study: TimeBlock = {
+        id: 'tb-study',
+        title: 'Maths',
+        subject: 'Mathématiques',
+        startTime: '10:00',
+        endTime: '11:00',
+        dayOfWeek: 0,
+        isCompleted: false,
+        type: 'study',
+      };
+
+      expect(findActiveTimeBlock([sticker, study], now)?.id).toBe('tb-study');
     });
 
     it('returns false when day of week does not match', () => {

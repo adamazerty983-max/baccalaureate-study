@@ -223,6 +223,7 @@ export type MainTabType =
   | 'goals'
   | 'habits'
   | 'review'
+  | 'plugins'
   | 'settings';
 
 export type NotificationModule =
@@ -277,6 +278,15 @@ export interface InAppNotification {
   urgency?: 'normal' | 'soon' | 'imminent';
 }
 
+export interface UserPlugin {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  enabled: boolean;
+  createdAt: string;
+}
+
 export interface AppSettings {
   language: AppLanguage;
   theme: ThemeMode;
@@ -293,6 +303,7 @@ export interface AppSettings {
   autoSave: boolean;
   favorites: string[];
   customCoefficients?: Record<string, number>;
+  plugins?: UserPlugin[];
   notifications?: NotificationPreferences;
 }
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { loginWithGoogle, FirebaseUser } from '../../services/firestoreService';
+import type { FirebaseUser } from '../../services/firestoreService';
 import { chimePlayer } from '../../utils/audio';
 import { AppLanguage } from '../../types';
 
@@ -24,6 +24,7 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
     setIsLoading(true);
     setErrorMessage(null);
     try {
+      const { loginWithGoogle } = await import('../../services/firestoreService');
       const res = await loginWithGoogle();
       if (res.success && res.user) {
         if (onSuccess) {
@@ -67,20 +68,25 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
 
   if (variant === 'header') {
     return (
-      <div className="relative inline-block">
+      <div className="relative inline-flex shrink-0">
         <button
+          type="button"
           onClick={handleSignIn}
           disabled={isLoading}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-xs transition-all active:scale-95 disabled:opacity-60 ${className}`}
+          className={`h-9 inline-flex items-center justify-center gap-2 px-2.5 lg:px-3 rounded-xl border border-slate-200/80 dark:border-white/[0.09] bg-white/90 dark:bg-white/[0.05] hover:bg-slate-100/90 dark:hover:bg-white/[0.09] text-slate-700 dark:text-slate-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition-all active:scale-95 disabled:opacity-60 cursor-pointer ${className}`}
           title={isAr ? 'تسجيل الدخول باستخدام حساب Google' : 'Se connecter avec Google'}
+          aria-label={isAr ? 'تسجيل الدخول باستخدام حساب Google' : 'Se connecter avec Google'}
         >
           {isLoading ? (
-            <div className="w-4 h-4 border-2 border-teal-500 border-t-transparent rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-teal-500 border-t-transparent rounded-full animate-spin shrink-0" />
           ) : (
             <GoogleLogo />
           )}
-          <span className="hidden sm:inline">
+          <span className="hidden xl:inline whitespace-nowrap">
             {isAr ? 'دخول Google' : 'Connexion Google'}
+          </span>
+          <span className="hidden sm:inline xl:hidden whitespace-nowrap">
+            Google
           </span>
         </button>
         {errorMessage && (

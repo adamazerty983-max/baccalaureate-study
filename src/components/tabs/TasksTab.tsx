@@ -24,6 +24,7 @@ import { calculateDailyStreak, getLocalDateStr, getWeekDaysStreakStatus } from '
 import { chimePlayer } from '../../utils/audio';
 import { getT } from '../../utils/i18n';
 import { DuolingoStreakFlame } from '../gamification/DuolingoStreakFlame';
+import StackedEmptyState from '../kokonutui/stacked-empty-state';
 
 interface TasksTabProps {
   tasks: TaskItem[];
@@ -755,25 +756,27 @@ export const TasksTab: React.FC<TasksTabProps> = ({
 
         {/* Empty State */}
         {filteredTasks.length === 0 && (
-          <div className="text-center py-16 px-4 rounded-3xl bg-white dark:bg-[#1A2535] border border-dashed border-slate-200 dark:border-slate-800 space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center mx-auto">
-              <CheckSquare className="w-6 h-6" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-              {isAr ? 'لا توجد مهام مسجلة حالياً' : 'Aucune tâche enregistrée'}
-            </h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
-              {isAr
-                ? 'أضف مهمتك الأولى لليوم واضغط على زر التأكيد لبدء وإشعال سلسلة الأيام المتواصلة (Streak)!'
-                : 'Ajoutez votre première tâche quotidienne et validez-la pour allumer votre feu de camp et démarrer votre série !'}
-            </p>
-            <button
-              onClick={() => setIsAddingTask(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md shadow-teal-500/20"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{isAr ? 'إضافة مهمة جديدة' : 'Créer une tâche'}</span>
-            </button>
+          <div className="py-10 px-4 rounded-3xl bg-white/95 dark:bg-[#0B1728]/95 border border-dashed border-slate-200 dark:border-white/[0.08]">
+            <StackedEmptyState
+              icon={CheckSquare}
+              accentClassName="bg-teal-600 text-white dark:bg-teal-500"
+              title={isAr ? 'لا توجد مهام مسجلة حالياً' : 'Aucune tâche enregistrée'}
+              description={
+                isAr
+                  ? 'أضف مهمتك الأولى لليوم واضغط على زر التأكيد لإشعال شعلة الانضباط!'
+                  : 'Ajoutez votre première tâche quotidienne et validez-la pour allumer votre série !'
+              }
+              actions={
+                <button
+                  type="button"
+                  onClick={() => setIsAddingTask(true)}
+                  className="inline-flex h-9 items-center gap-1.5 px-4 rounded-full bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md shadow-teal-500/20 cursor-pointer transition-all active:scale-95"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{isAr ? 'إضافة مهمة جديدة' : 'Créer une tâche'}</span>
+                </button>
+              }
+            />
           </div>
         )}
       </div>

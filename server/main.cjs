@@ -122,7 +122,7 @@ function setupCustomProtocol() {
     // Guard against directory traversal attacks
     const normalizedDist = path.resolve(distDir);
     const normalizedPath = path.resolve(filePath);
-    if (!normalizedPath.startsWith(normalizedDist)) {
+    if (normalizedPath !== normalizedDist && !normalizedPath.startsWith(normalizedDist + path.sep)) {
       return new Response('Forbidden', { status: 403 });
     }
 
@@ -216,7 +216,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       webSecurity: true,
     },
   });
@@ -240,7 +240,7 @@ function createWindow() {
 
   // Load URL
   if (isDev) {
-    mainWindow.loadURL('http://localhost:3000');
+    mainWindow.loadURL('http://localhost:3000/baccalaureate-study/');
   } else {
     setupCustomProtocol();
     mainWindow.loadURL('app://localhost/index.html');

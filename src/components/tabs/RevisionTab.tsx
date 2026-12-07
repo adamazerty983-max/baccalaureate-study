@@ -145,7 +145,7 @@ export const RevisionTab: React.FC<RevisionTabProps> = ({
       {/* 3 Metric Cards with Progress Rings */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Due today card */}
-        <div className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+        <div className="analytics-panel p-5 rounded-2xl flex items-center justify-between">
           <div>
             <span className="text-xs font-bold uppercase text-slate-400">{t('rev_due')}</span>
             <div className="text-3xl font-black font-['Outfit'] text-amber-600 dark:text-amber-400 mt-1">
@@ -172,7 +172,7 @@ export const RevisionTab: React.FC<RevisionTabProps> = ({
         </div>
 
         {/* Memorized card */}
-        <div className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+        <div className="analytics-panel p-5 rounded-2xl flex items-center justify-between">
           <div>
             <span className="text-xs font-bold uppercase text-slate-400">{t('rev_memorized')}</span>
             <div className="text-3xl font-black font-['Outfit'] text-emerald-600 dark:text-emerald-400 mt-1">
@@ -197,7 +197,7 @@ export const RevisionTab: React.FC<RevisionTabProps> = ({
         </div>
 
         {/* Mastery rate card */}
-        <div className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+        <div className="analytics-panel p-5 rounded-2xl flex items-center justify-between">
           <div>
             <span className="text-xs font-bold uppercase text-slate-400">{t('rev_rate')}</span>
             <div className="text-3xl font-black font-['Outfit'] text-teal-600 dark:text-teal-400 mt-1">

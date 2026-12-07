@@ -3,6 +3,7 @@ import { Target, Plus, CheckCircle, Circle, Trash2, Trophy, Sparkles, X } from '
 import { AppLanguage, GoalItem } from '../../types';
 import { chimePlayer } from '../../utils/audio';
 import { getT } from '../../utils/i18n';
+import StackedEmptyState from '../kokonutui/stacked-empty-state';
 
 interface GoalsTabProps {
   goals: GoalItem[];
@@ -151,8 +152,27 @@ export const GoalsTab: React.FC<GoalsTabProps> = ({
           ))}
 
           {goals.length === 0 && (
-            <div className="text-center py-12 text-slate-400 text-xs font-medium">
-              {isAr ? 'لا توجد أهداف مسجلة — اضغط إضافة لبدء كتابة طموحاتك' : 'Aucun objectif défini — cliquez sur Ajouter pour commencer'}
+            <div className="py-8">
+              <StackedEmptyState
+                icon={Target}
+                accentClassName="bg-emerald-600 text-white dark:bg-emerald-500"
+                title={isAr ? 'لا توجد أهداف مسجلة بعد' : 'Aucun objectif défini'}
+                description={
+                  isAr
+                    ? 'حدد طموحاتك للبكالوريا لتتبع نسبة إنجازها يومياً'
+                    : 'Définissez vos objectifs du Bac pour suivre votre progression.'
+                }
+                actions={
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(true)}
+                    className="inline-flex h-9 items-center gap-1.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs cursor-pointer transition-all active:scale-95"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'إضافة هدف' : 'Ajouter un objectif'}</span>
+                  </button>
+                }
+              />
             </div>
           )}
         </div>

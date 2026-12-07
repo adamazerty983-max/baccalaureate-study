@@ -239,7 +239,7 @@ const StudyHoursChartInner: React.FC<StudyHoursChartProps> = ({
 
   return (
     <div
-      className={`bento-card relative rounded-3xl bg-white/95 dark:bg-[#10192A]/95 border border-slate-200/80 dark:border-white/[0.08] shadow-xs p-5 sm:p-6 transition-colors ${className}`}
+      className={`bento-card analytics-panel relative rounded-3xl p-5 sm:p-6 ${className}`}
       dir={isAr ? 'rtl' : 'ltr'}
       aria-label={t('chart_aria_summary').replace('{total}', formattedTotalHours)}
     >

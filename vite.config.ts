@@ -84,6 +84,7 @@ export default defineConfig(() => {
     build: {
       target: 'es2020',
       cssCodeSplit: true,
+      cssMinify: 'esbuild',
       minify: 'esbuild',
       sourcemap: false,
       reportCompressedSize: false,
@@ -95,9 +96,15 @@ export default defineConfig(() => {
         },
         output: {
           manualChunks(id) {
-            // Firebase ecosystem
+            // Firebase ecosystem split by sub-package to avoid a single 670kB monolith
+            if (id.includes('node_modules/@firebase/firestore') || id.includes('node_modules/firebase/firestore')) {
+              return 'vendor-firebase-firestore';
+            }
+            if (id.includes('node_modules/@firebase/auth') || id.includes('node_modules/firebase/auth')) {
+              return 'vendor-firebase-auth';
+            }
             if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
-              return 'vendor-firebase';
+              return 'vendor-firebase-core';
             }
 
             // Supabase
@@ -110,7 +117,8 @@ export default defineConfig(() => {
               return 'vendor-react';
             }
 
-            // Animation libraries
+            // Canvas effects. Motion stays in Rollup's automatic chunks so its
+            // React peer dependencies cannot form a cycle with vendor chunks.
             if (id.includes('node_modules/canvas-confetti')) {
               return 'vendor-animations';
             }
@@ -120,10 +128,8 @@ export default defineConfig(() => {
               return 'vendor-icons';
             }
 
-            // Other node_modules
-            if (id.includes('node_modules/')) {
-              return 'vendor-misc';
-            }
+            // Let Rollup group remaining packages with their importers. A single
+            // catch-all vendor chunk creates React/Motion initialization cycles.
           },
         },
       },
@@ -133,9 +139,8 @@ export default defineConfig(() => {
       host: '0.0.0.0',
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: {
-        usePolling: true,
-        interval: 1000,
-        ignored: ['**/public/**', '**/dist/**'],
+        usePolling: false,
+        ignored: ['**/node_modules/**', '**/public/**', '**/dist/**'],
       },
     },
   };

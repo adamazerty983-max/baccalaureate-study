@@ -39,14 +39,17 @@ import {
   Award,
   Target,
   Info,
+  Puzzle,
 } from 'lucide-react';
 import { AppLanguage, AppSettings, FontSizeOption, FullAppData } from '../../types';
 import { BAC_SUBJECTS, BAC_TRACK_PRESETS, BacTrackPreset, getSubjectCoefficient, INITIAL_NOTIFICATIONS_PREFERENCES } from '../../utils/constants';
 import { exportAppDataToFile } from '../../utils/storage';
 import { chimePlayer } from '../../utils/audio';
 import { getT } from '../../utils/i18n';
+import HoldButton from '../kokonutui/hold-button';
 import { DatabaseSyncState, logoutUser } from '../../services/firestoreService';
 import { GoogleAuthButton } from '../shared/GoogleAuthButton';
+import { DateTimeWheelPicker, TimeWheelPicker } from '../shared/TimeWheelPicker';
 import { notificationService } from '../../services/notificationService';
 import { WebPushSettings } from '../shared/WebPushSettings';
 import firebaseConfig from '../../../firebase-applet-config.json';
@@ -62,6 +65,7 @@ interface SettingsTabProps {
   onResetData: () => void;
   syncState?: DatabaseSyncState;
   onOpenDatabaseModal?: () => void;
+  onNavigateToPlugins?: () => void;
 }
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({
@@ -73,6 +77,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onResetData,
   syncState,
   onOpenDatabaseModal,
+  onNavigateToPlugins,
 }) => {
   const t = getT(language);
   const isAr = language === 'ar';
@@ -236,6 +241,23 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           </div>
         </div>
       </div>
+
+      {onNavigateToPlugins && (
+        <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-[#1A2535] sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400">
+              <Puzzle className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">{isAr ? 'إدارة الإضافات' : language === 'en' ? 'Manage plugins' : 'Gérer les plugins'}</h2>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{isAr ? `${settings.plugins?.length || 0} إضافة محفوظة` : language === 'en' ? `${settings.plugins?.length || 0} saved plugin(s)` : `${settings.plugins?.length || 0} plugin(s) enregistré(s)`}</p>
+            </div>
+          </div>
+          <button type="button" onClick={onNavigateToPlugins} className="rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-teal-500">
+            {isAr ? 'فتح صفحة الإضافات' : language === 'en' ? 'Open plugins' : 'Ouvrir les plugins'}
+          </button>
+        </section>
+      )}
 
       {/* Application Updates Section (Desktop & Web) */}
       <section className="bg-white dark:bg-[#1A2535] p-5 rounded-2xl border border-indigo-500/25 shadow-sm space-y-3" aria-labelledby="app-updates-title">
@@ -593,11 +615,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
               {t('settings_start_date')}
             </label>
-            <input
-              type="datetime-local"
+            <DateTimeWheelPicker
+              language={language}
               value={settings.academicYearStartDate?.slice(0, 16) || '2026-09-07T08:00'}
-              onChange={(e) => onUpdateSettings({ academicYearStartDate: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-teal-500"
+              onChange={(value) => onUpdateSettings({ academicYearStartDate: value })}
             />
             <p className="text-[10px] text-slate-400 mt-1">
               {language === 'ar'
@@ -610,11 +631,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
               {t('settings_exam_date')}
             </label>
-            <input
-              type="datetime-local"
+            <DateTimeWheelPicker
+              language={language}
               value={settings.baccalaureateDate?.slice(0, 16) || '2027-06-10T08:00'}
-              onChange={(e) => onUpdateSettings({ baccalaureateDate: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-teal-500"
+              onChange={(value) => onUpdateSettings({ baccalaureateDate: value })}
             />
             <p className="text-[10px] text-slate-400 mt-1">
               {language === 'ar'
@@ -1148,19 +1168,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <Flame className="w-3.5 h-3.5 text-orange-500" />
               <span>{t('notif_habit_time')}</span>
             </label>
-            <input
-              type="time"
+            <TimeWheelPicker
+              language={language}
               value={settings.notifications?.habitReminderTime || '20:00'}
-              onChange={(e) => {
+              onChange={(value) => {
                 const currentNotifs = settings.notifications || INITIAL_NOTIFICATIONS_PREFERENCES;
                 onUpdateSettings({
                   notifications: {
                     ...currentNotifs,
-                    habitReminderTime: e.target.value || '20:00',
+                    habitReminderTime: value || '20:00',
                   },
                 });
               }}
-              className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-teal-500"
             />
           </div>
         </div>
@@ -1212,22 +1231,21 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 <label className="block text-[10px] font-bold text-slate-400 mb-1">
                   {t('notif_quiet_from')}
                 </label>
-                <input
-                  type="time"
+                <TimeWheelPicker
+                  language={language}
                   value={settings.notifications?.quietHours?.start || '23:00'}
-                  onChange={(e) => {
+                  onChange={(value) => {
                     const currentNotifs = settings.notifications || INITIAL_NOTIFICATIONS_PREFERENCES;
                     onUpdateSettings({
                       notifications: {
                         ...currentNotifs,
                         quietHours: {
                           ...currentNotifs.quietHours,
-                          start: e.target.value,
+                          start: value,
                         },
                       },
                     });
                   }}
-                  className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono text-xs focus:outline-none focus:border-teal-500"
                 />
               </div>
 
@@ -1235,22 +1253,21 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 <label className="block text-[10px] font-bold text-slate-400 mb-1">
                   {t('notif_quiet_to')}
                 </label>
-                <input
-                  type="time"
+                <TimeWheelPicker
+                  language={language}
                   value={settings.notifications?.quietHours?.end || '07:00'}
-                  onChange={(e) => {
+                  onChange={(value) => {
                     const currentNotifs = settings.notifications || INITIAL_NOTIFICATIONS_PREFERENCES;
                     onUpdateSettings({
                       notifications: {
                         ...currentNotifs,
                         quietHours: {
                           ...currentNotifs.quietHours,
-                          end: e.target.value,
+                          end: value,
                         },
                       },
                     });
                   }}
-                  className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono text-xs focus:outline-none focus:border-teal-500"
                 />
               </div>
             </div>
@@ -1458,25 +1475,34 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         {isResetConfirmOpen && (
           <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-900 space-y-3">
             <p className="text-xs font-bold text-rose-700 dark:text-rose-300">
-              Êtes-vous sûr de vouloir réinitialiser toutes les données ? Cette action est irréversible.
+              {language === 'ar'
+                ? 'هل أنت متأكد من مسح جميع البيانات؟ هذا الإجراء نهائي ولا يمكن التراجع عنه.'
+                : language === 'en'
+                  ? 'Are you sure you want to reset all data? This action cannot be undone.'
+                  : 'Êtes-vous sûr de vouloir réinitialiser toutes les données ? Cette action est irréversible.'}
             </p>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => {
+            <div className="flex items-center gap-3 flex-wrap">
+              <HoldButton
+                variant="red"
+                holdDuration={1400}
+                holdingLabel={language === 'ar' ? 'استمر بالضغط...' : language === 'en' ? 'Keep holding...' : 'Maintenir...'}
+                completeLabel={language === 'ar' ? 'تمت إعادة التعيين' : language === 'en' ? 'Reset complete' : 'Réinitialisé'}
+                onHoldComplete={() => {
                   chimePlayer.playChime('delete');
                   onResetData();
                   setIsResetConfirmOpen(false);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold"
+                className="h-9 rounded-lg px-3.5 text-xs font-bold cursor-pointer"
               >
-                Confirmer l'effacement
-              </button>
+                {language === 'ar' ? 'اضغط مطولاً لتأكيد المسح' : language === 'en' ? 'Hold to confirm reset' : 'Maintenir pour réinitialiser'}
+              </HoldButton>
               <button
+                type="button"
                 onClick={() => {
                   chimePlayer.playChime('modal_close');
                   setIsResetConfirmOpen(false);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold"
+                className="h-9 px-3.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer"
               >
                 {t('cancel')}
               </button>

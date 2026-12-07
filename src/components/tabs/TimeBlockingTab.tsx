@@ -1,47 +1,62 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Sparkles,
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  CalendarClock,
   Check,
   Clock,
-  Trash2,
-  X,
-  Zap,
-  Sliders,
-  ChevronDown,
-  MoonStar,
-  Coffee,
-  Utensils,
-  Footprints,
-  Dumbbell,
-  User,
-  Moon,
-  Volume2,
-  Calendar,
-  CalendarRange,
-  Layers,
-  ArrowRight,
-  BookOpen,
   GripVertical,
-  Pencil,
-  ArrowUp,
-  ArrowDown,
+  Layers,
   Move,
+  Pencil,
   Plus,
-  Minus,
-  AlertCircle,
-  Timer,
-  Flame,
-  CheckCircle,
-  Brain,
-  RotateCcw,
-  Compass,
+  Sparkles,
+  Trash2,
+  Volume2,
+  X,
 } from 'lucide-react';
 import { ActivitySticker, AppLanguage, StickerActivityType, TaskItem, TimeBlock } from '../../types';
 import { ACTIVITY_STICKERS, BAC_SUBJECTS } from '../../utils/constants';
 import { useToast } from '../shared/Toast';
 import { chimePlayer } from '../../utils/audio';
-import { calculateDailyStreak, getLocalDateStr, isTimeBlockOccurrenceCompleted } from '../../utils/streak';
-import { PlannerHistoryCalendar } from './PlannerHistoryCalendar';
+import { calculateDailyStreak, getLocalDateStr } from '../../utils/streak';
+import StackedEmptyState from '../kokonutui/stacked-empty-state';
+import { PlannerHeaderBar } from '../planner/PlannerHeaderBar';
+import { PlannerStickersAndSummary } from '../planner/PlannerStickersAndSummary';
+import { PlannerTaskModal } from '../planner/PlannerTaskModal';
+import { STICKER_ICONS, getStickerTheme, getSubjectCardTheme } from '../planner/plannerThemes';
+import {
+  PIXELS_PER_MINUTE,
+  SLOT_HEIGHT_PX,
+  TIME_MARKERS,
+  TIMETABLE_END_HOUR,
+  TIMETABLE_START_HOUR,
+  computeDateKeyForDay,
+  displayTimelineTime,
+  formatDurationArabic,
+  formatDurationLabel,
+  getSubjectDisplayName as localizeSubjectName,
+  isBlockCompletedOnDate,
+  minutesToTime,
+  parseNaturalLanguageTask,
+  smartRedistribute,
+  timeToMinutes,
+} from '../planner/plannerUtils';
+
+const PlannerHistoryCalendar = lazy(() =>
+  import('./PlannerHistoryCalendar').then((m) => ({ default: m.PlannerHistoryCalendar }))
+);
+
+export {
+  PIXELS_PER_MINUTE,
+  SLOT_HEIGHT_PX,
+  TIMETABLE_END_HOUR,
+  TIMETABLE_START_HOUR,
+  parseNaturalLanguageTask,
+  smartRedistribute,
+};
 
 interface TimeBlockingTabProps {
   timeBlocks: TimeBlock[];
@@ -53,476 +68,6 @@ interface TimeBlockingTabProps {
   onToggleComplete: (blockId: string, occurrenceDateKey: string, isCompleted: boolean, useSelectedDate?: boolean) => void;
 }
 
-// 05:00 to 24:00 (half-hour markers)
-export const TIMETABLE_START_HOUR = 5; // 05:00
-export const TIMETABLE_END_HOUR = 26; // 02:00 the following day
-export const SLOT_HEIGHT_PX = 46; // height for 30 minutes (92px per hour)
-export const PIXELS_PER_MINUTE = (SLOT_HEIGHT_PX * 2) / 60; // ~1.533 px per minute
-
-const DAYS_OF_WEEK = [
-  { id: 1, name: 'Lundi', nameAr: 'الإثنين', short: 'Lun', shortAr: 'إثن' },
-  { id: 2, name: 'Mardi', nameAr: 'الثلاثاء', short: 'Mar', shortAr: 'ثلا' },
-  { id: 3, name: 'Mercredi', nameAr: 'الأربعاء', short: 'Mer', shortAr: 'أرب' },
-  { id: 4, name: 'Jeudi', nameAr: 'الخميس', short: 'Jeu', shortAr: 'خمي' },
-  { id: 5, name: 'Vendredi', nameAr: 'الجمعة', short: 'Ven', shortAr: 'جمع' },
-  { id: 6, name: 'Samedi', nameAr: 'السبت', short: 'Sam', shortAr: 'سبت' },
-  { id: 0, name: 'Dimanche', nameAr: 'الأحد', short: 'Dim', shortAr: 'أحد' },
-];
-
-// Generate 30-min markers from 05:00 to 02:00 the following day
-const TIME_MARKERS: string[] = [];
-for (let h = TIMETABLE_START_HOUR; h <= TIMETABLE_END_HOUR; h++) {
-  const hh = String(h).padStart(2, '0');
-  TIME_MARKERS.push(`${hh}:00`);
-  if (h < TIMETABLE_END_HOUR) {
-    TIME_MARKERS.push(`${hh}:30`);
-  }
-}
-
-// Helper to convert time "HH:mm" to total minutes from midnight
-const timeToMinutes = (timeStr: string): number => {
-  if (!timeStr) return 0;
-  const [h, m] = timeStr.split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-};
-
-// Helper to convert total minutes from midnight to "HH:mm"
-const minutesToTime = (minutes: number): string => {
-  const safeMins = Math.max(0, Math.min(TIMETABLE_END_HOUR * 60, minutes));
-  const h = Math.floor(safeMins / 60);
-  const m = safeMins % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-};
-
-const minutesToClockInput = (minutes: number): string => minutesToTime(minutes % (24 * 60));
-const displayTimelineTime = (minutes: number): string => minutesToClockInput(minutes);
-
-const clockInputToTimelineMinutes = (clockValue: string, referenceMinutes: number): number => {
-  const clockMinutes = timeToMinutes(clockValue);
-  const dayOffset = referenceMinutes >= 24 * 60 || (referenceMinutes >= 23 * 60 && clockMinutes < 5 * 60) ? 24 * 60 : 0;
-  return clockMinutes + dayOffset;
-};
-
-// Helper to format duration string: "2h 45min" or "45 min" or "1h" or "1h 05min"
-const formatDurationLabel = (totalMins: number): string => {
-  const hours = Math.floor(totalMins / 60);
-  const mins = totalMins % 60;
-  if (hours > 0 && mins > 0) {
-    const formattedMins = mins < 10 ? `0${mins}` : `${mins}`;
-    return `${hours}h ${formattedMins}min`;
-  }
-  if (hours > 0) {
-    return `${hours}h`;
-  }
-  return `${mins} min`;
-};
-
-// Helper to format natural Arabic duration string: e.g. "ساعة و 5 دقائق" or "ساعتان" or "ساعة واحدة"
-const formatDurationArabic = (totalMins: number): string => {
-  const hours = Math.floor(totalMins / 60);
-  const mins = totalMins % 60;
-  if (hours > 0 && mins > 0) {
-    const hStr = hours === 1 ? 'ساعة' : hours === 2 ? 'ساعتان' : hours <= 10 ? `${hours} ساعات` : `${hours} ساعة`;
-    const mStr = mins === 1 ? 'دقيقة' : mins === 2 ? 'دقيقتان' : mins <= 10 ? `${mins} دقائق` : `${mins} دقيقة`;
-    return `${hStr} و ${mStr}`;
-  }
-  if (hours > 0) {
-    return hours === 1 ? 'ساعة واحدة' : hours === 2 ? 'ساعتان' : hours <= 10 ? `${hours} ساعات` : `${hours} ساعة`;
-  }
-  return mins === 1 ? 'دقيقة واحدة' : mins === 2 ? 'دقيقتان' : mins <= 10 ? `${mins} دقائق` : `${mins} دقيقة`;
-};
-
-// Helper to compute YYYY-MM-DD dateKey for a dayOfWeek in the current active week
-const computeDateKeyForDay = (dayOfWeek: number): string => {
-  const now = new Date();
-  const currentDay = now.getDay(); // 0 is Sunday, 1 is Monday
-  const currentMondayOffset = currentDay === 0 ? 6 : currentDay - 1;
-  const targetMondayOffset = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-  const diffDays = targetMondayOffset - currentMondayOffset;
-  const targetDate = new Date(now);
-  targetDate.setDate(now.getDate() + diffDays);
-  const y = targetDate.getFullYear();
-  const m = String(targetDate.getMonth() + 1).padStart(2, '0');
-  const d = String(targetDate.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-};
-
-const isBlockCompletedOnDate = (block: TimeBlock, dateKey: string): boolean => {
-  return isTimeBlockOccurrenceCompleted(block, dateKey);
-};
-
-// Natural language fast parser for the top input
-export const parseNaturalLanguageTask = (text: string) => {
-  let title = text.trim();
-  let subject = '';
-  let durationMins: number | null = null;
-  let dayOffset = 0; // 0 = today, 1 = tomorrow
-
-  const lower = text.toLowerCase();
-  // Normalized Arabic text for robust pattern matching
-  const normalizedAr = lower
-    .replace(/[\u064B-\u065F]/g, '') // strip tashkeel
-    .replace(/[إأآا]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/[\s\-_]+/g, ' ');
-
-  // Match subjects (French and Arabic)
-  const ARABIC_SUBJECT_MAP: Record<string, string> = {
-    'رياضيات': 'Mathématiques',
-    'الرياضيات': 'Mathématiques',
-    'فرنسية': 'Français',
-    'الفرنسية': 'Français',
-    'عربية': 'Arabe',
-    'العربية': 'Arabe',
-    'إنجليزية': 'Anglais',
-    'انجليزية': 'Anglais',
-    'الانجليزية': 'Anglais',
-    'الإنجليزية': 'Anglais',
-    'فلسفة': 'Philosophie',
-    'الفلسفة': 'Philosophie',
-    'إسلامية': 'Éducation Islamique',
-    'اسلامية': 'Éducation Islamique',
-    'التربية الإسلامية': 'Éducation Islamique',
-    'علوم': 'Sciences de la Vie et de la Terre',
-    'svt': 'Sciences de la Vie et de la Terre',
-    'فيزياء': 'Physique Chimie',
-    'الفيزياء': 'Physique Chimie',
-    'كيمياء': 'Physique Chimie',
-    'تاريخ': 'Histoire & Géographie',
-    'جغرافيا': 'Histoire & Géographie',
-    'اجتماعيات': 'Histoire & Géographie',
-    'اقتصاد': 'Économie & Sociologie',
-    'إعلاميات': 'Informatique',
-    'اعلاميات': 'Informatique',
-  };
-
-  for (const [arKey, subjName] of Object.entries(ARABIC_SUBJECT_MAP)) {
-    if (lower.includes(arKey)) {
-      subject = subjName;
-      break;
-    }
-  }
-
-  if (!subject) {
-    for (const s of BAC_SUBJECTS) {
-      if (lower.includes(s.name.toLowerCase()) || lower.includes(s.id.toLowerCase())) {
-        subject = s.name;
-        break;
-      }
-    }
-  }
-
-  // Match day
-  if (
-    lower.includes('demain') ||
-    lower.includes('tomorrow') ||
-    normalizedAr.includes('غدا')
-  ) {
-    dayOffset = 1;
-  }
-
-  // Match duration:
-  // 1. Compound French/Standard: "1h30", "1h 30", "1h30min", "2h", "1.5h", "1,5h"
-  const compoundH = lower.match(/(\d+)\s*h\s*(\d+)?(?:\s*min|\s*m)?/);
-  const decimalH = lower.match(/(\d+[.,]\d+)\s*h(?:eures?)?/);
-  if (compoundH && compoundH[2]) {
-    const h = parseInt(compoundH[1], 10);
-    const m = parseInt(compoundH[2], 10);
-    durationMins = h * 60 + m;
-  } else if (decimalH) {
-    const val = parseFloat(decimalH[1].replace(',', '.'));
-    if (!isNaN(val)) durationMins = Math.round(val * 60);
-  } else if (compoundH && !compoundH[2]) {
-    durationMins = parseInt(compoundH[1], 10) * 60;
-  }
-
-  // 2. Arabic compound expressions (ordered from longest to shortest)
-  if (durationMins === null) {
-    if (
-      normalizedAr.includes('ساعتين ونصف') ||
-      normalizedAr.includes('ساعتين و نصف') ||
-      normalizedAr.includes('ساعتان ونصف') ||
-      normalizedAr.includes('ساعتان و نصف') ||
-      normalizedAr.includes('ساعتين ونص') ||
-      normalizedAr.includes('ساعتان ونص')
-    ) {
-      durationMins = 150;
-    } else if (
-      normalizedAr.includes('ساعتين وربع') ||
-      normalizedAr.includes('ساعتين و ربع') ||
-      normalizedAr.includes('ساعتان وربع')
-    ) {
-      durationMins = 135;
-    } else if (
-      normalizedAr.includes('ساعتين وثلث') ||
-      normalizedAr.includes('ساعتين و ثلث') ||
-      normalizedAr.includes('ساعتين وتلت') ||
-      normalizedAr.includes('ساعتان وثلث')
-    ) {
-      durationMins = 140;
-    } else if (
-      normalizedAr.includes('ساعتين') ||
-      normalizedAr.includes('ساعتان') ||
-      normalizedAr.includes('2 ساعه') ||
-      normalizedAr.includes('2 ساعات')
-    ) {
-      durationMins = 120;
-    } else if (
-      normalizedAr.includes('ساعه ونصف') ||
-      normalizedAr.includes('ساعه و نصف') ||
-      normalizedAr.includes('ساعه ونص') ||
-      normalizedAr.includes('ساعه و نص')
-    ) {
-      durationMins = 90;
-    } else if (
-      normalizedAr.includes('ساعه وربع') ||
-      normalizedAr.includes('ساعه و ربع')
-    ) {
-      durationMins = 75;
-    } else if (
-      normalizedAr.includes('ساعه وثلث') ||
-      normalizedAr.includes('ساعه و ثلث') ||
-      normalizedAr.includes('ساعه وتلت')
-    ) {
-      durationMins = 80;
-    } else if (
-      normalizedAr.includes('نصف ساعه') ||
-      normalizedAr.includes('نص ساعه')
-    ) {
-      durationMins = 30;
-    } else if (
-      normalizedAr.includes('ثلث ساعه') ||
-      normalizedAr.includes('تلت ساعه')
-    ) {
-      durationMins = 20;
-    } else if (
-      normalizedAr.includes('ربع ساعه')
-    ) {
-      durationMins = 15;
-    }
-  }
-
-  // 3. Arabic "ساعة و X دقيقة"
-  if (durationMins === null) {
-    const arHourAndM = normalizedAr.match(/ساعه\s*و\s*(\d+)\s*(?:دقيقه|دقائق|د)?/);
-    if (arHourAndM) {
-      durationMins = 60 + parseInt(arHourAndM[1], 10);
-    }
-  }
-
-  // 4. Arabic "X ساعات"
-  if (durationMins === null) {
-    const arMultiHours = normalizedAr.match(/(\d+)\s*(?:ساعات|ساعه)/);
-    if (arMultiHours) {
-      durationMins = parseInt(arMultiHours[1], 10) * 60;
-    }
-  }
-
-  // 5. Standalone single hour
-  if (durationMins === null) {
-    if (
-      normalizedAr.includes('ساعه واحده') ||
-      /\bساعه\b/.test(normalizedAr) ||
-      lower.includes('1h')
-    ) {
-      durationMins = 60;
-    }
-  }
-
-  // 6. Direct minutes: "45min", "45 دقيقة", "35 د", "15 دقائق"
-  if (durationMins === null) {
-    const minMatch = lower.match(/(\d+)\s*(?:min|mins|دقيقه|دقيقة|دقائق|د\b)/);
-    if (minMatch) {
-      durationMins = parseInt(minMatch[1], 10);
-    }
-  }
-
-  return { title, subject, durationMins, dayOffset };
-};
-
-const STICKER_ICONS: Record<string, React.ReactNode> = {
-  praying: <MoonStar className="w-3.5 h-3.5 text-indigo-400" />,
-  rest: <Coffee className="w-3.5 h-3.5 text-amber-400" />,
-  pause: <Clock className="w-3.5 h-3.5 text-yellow-400" />,
-  repas: <Utensils className="w-3.5 h-3.5 text-amber-300" />,
-  walking: <Footprints className="w-3.5 h-3.5 text-emerald-400" />,
-  sport: <Dumbbell className="w-3.5 h-3.5 text-teal-400" />,
-  perso: <User className="w-3.5 h-3.5 text-pink-400" />,
-  sleeping: <Moon className="w-3.5 h-3.5 text-purple-400" />,
-};
-
-const STICKER_THEMES: Record<string, { bg: string; border: string; text: string; iconColor: string }> = {
-  praying: {
-    bg: 'bg-indigo-50/90 dark:bg-indigo-950/40',
-    border: 'border-indigo-200/80 dark:border-indigo-800/60',
-    text: 'text-indigo-800 dark:text-indigo-200',
-    iconColor: 'text-indigo-600 dark:text-indigo-400',
-  },
-  rest: {
-    bg: 'bg-amber-50/90 dark:bg-amber-950/40',
-    border: 'border-amber-200/80 dark:border-amber-800/60',
-    text: 'text-amber-800 dark:text-amber-200',
-    iconColor: 'text-amber-600 dark:text-amber-400',
-  },
-  pause: {
-    bg: 'bg-yellow-50/90 dark:bg-yellow-950/40',
-    border: 'border-yellow-200/80 dark:border-yellow-800/60',
-    text: 'text-yellow-800 dark:text-yellow-200',
-    iconColor: 'text-yellow-600 dark:text-yellow-400',
-  },
-  repas: {
-    bg: 'bg-orange-50/90 dark:bg-orange-950/40',
-    border: 'border-orange-200/80 dark:border-orange-800/60',
-    text: 'text-orange-800 dark:text-orange-200',
-    iconColor: 'text-orange-600 dark:text-orange-400',
-  },
-  walking: {
-    bg: 'bg-emerald-50/90 dark:bg-emerald-950/40',
-    border: 'border-emerald-200/80 dark:border-emerald-800/60',
-    text: 'text-emerald-800 dark:text-emerald-200',
-    iconColor: 'text-emerald-600 dark:text-emerald-400',
-  },
-  sport: {
-    bg: 'bg-teal-50/90 dark:bg-teal-950/40',
-    border: 'border-teal-200/80 dark:border-teal-800/60',
-    text: 'text-teal-800 dark:text-teal-200',
-    iconColor: 'text-teal-600 dark:text-teal-400',
-  },
-  perso: {
-    bg: 'bg-pink-50/90 dark:bg-pink-950/40',
-    border: 'border-pink-200/80 dark:border-pink-800/60',
-    text: 'text-pink-800 dark:text-pink-200',
-    iconColor: 'text-pink-600 dark:text-pink-400',
-  },
-  sleeping: {
-    bg: 'bg-purple-50/90 dark:bg-purple-950/40',
-    border: 'border-purple-200/80 dark:border-purple-800/60',
-    text: 'text-purple-800 dark:text-purple-200',
-    iconColor: 'text-purple-600 dark:text-purple-400',
-  },
-};
-
-const FALLBACK_STICKER_THEME = {
-  bg: 'bg-slate-100 dark:bg-slate-800',
-  border: 'border-slate-200 dark:border-slate-700',
-  text: 'text-slate-700 dark:text-slate-300',
-  iconColor: 'text-slate-600 dark:text-slate-400',
-};
-
-// Single source of truth for sticker theming: sticker bar, placed cards and drag ghost
-const getStickerTheme = (type?: string) => (type && STICKER_THEMES[type]) || FALLBACK_STICKER_THEME;
-
-interface TimeBlockTheme {
-  bg: string;
-  border: string;
-  text: string;
-  badgeBg: string;
-  badgeText: string;
-  accent: string;
-  dot: string;
-}
-
-const getSubjectCardTheme = (subjectName: string): TimeBlockTheme => {
-  const s = subjectName?.toLowerCase() || '';
-  if (s.includes('math')) {
-    return {
-      bg: 'bg-teal-50/80 dark:bg-teal-950/35',
-      border: 'border-teal-200/80 dark:border-teal-800/50',
-      text: 'text-teal-950 dark:text-teal-100',
-      badgeBg: 'bg-teal-500/15 dark:bg-teal-500/20 border-teal-500/30',
-      badgeText: 'text-teal-700 dark:text-teal-300',
-      accent: 'text-teal-600 dark:text-teal-400',
-      dot: 'bg-teal-500',
-    };
-  }
-  if (s.includes('phys')) {
-    return {
-      bg: 'bg-sky-50/80 dark:bg-sky-950/35',
-      border: 'border-sky-200/80 dark:border-sky-800/50',
-      text: 'text-sky-950 dark:text-sky-100',
-      badgeBg: 'bg-sky-500/15 dark:bg-sky-500/20 border-sky-500/30',
-      badgeText: 'text-sky-700 dark:text-sky-300',
-      accent: 'text-sky-600 dark:text-sky-400',
-      dot: 'bg-sky-500',
-    };
-  }
-  if (s.includes('vie') || s.includes('svt') || s.includes('terre')) {
-    return {
-      bg: 'bg-emerald-50/80 dark:bg-emerald-950/35',
-      border: 'border-emerald-200/80 dark:border-emerald-800/50',
-      text: 'text-emerald-950 dark:text-emerald-100',
-      badgeBg: 'bg-emerald-500/15 dark:bg-emerald-500/20 border-emerald-500/30',
-      badgeText: 'text-emerald-700 dark:text-emerald-300',
-      accent: 'text-emerald-600 dark:text-emerald-400',
-      dot: 'bg-emerald-500',
-    };
-  }
-  if (s.includes('philo')) {
-    return {
-      bg: 'bg-purple-50/80 dark:bg-purple-950/35',
-      border: 'border-purple-200/80 dark:border-purple-800/50',
-      text: 'text-purple-950 dark:text-purple-100',
-      badgeBg: 'bg-purple-500/15 dark:bg-purple-500/20 border-purple-500/30',
-      badgeText: 'text-purple-700 dark:text-purple-300',
-      accent: 'text-purple-600 dark:text-purple-400',
-      dot: 'bg-purple-500',
-    };
-  }
-  if (s.includes('fran')) {
-    return {
-      bg: 'bg-amber-50/80 dark:bg-amber-950/35',
-      border: 'border-amber-200/80 dark:border-amber-800/50',
-      text: 'text-amber-950 dark:text-amber-100',
-      badgeBg: 'bg-amber-500/15 dark:bg-amber-500/20 border-amber-500/30',
-      badgeText: 'text-amber-700 dark:text-amber-300',
-      accent: 'text-amber-600 dark:text-amber-400',
-      dot: 'bg-amber-500',
-    };
-  }
-  if (s.includes('ang') || s.includes('engl') || s.includes('arab')) {
-    return {
-      bg: 'bg-indigo-50/80 dark:bg-indigo-950/35',
-      border: 'border-indigo-200/80 dark:border-indigo-800/50',
-      text: 'text-indigo-950 dark:text-indigo-100',
-      badgeBg: 'bg-indigo-500/15 dark:bg-indigo-500/20 border-indigo-500/30',
-      badgeText: 'text-indigo-700 dark:text-indigo-300',
-      accent: 'text-indigo-600 dark:text-indigo-400',
-      dot: 'bg-indigo-500',
-    };
-  }
-  if (s.includes('islam')) {
-    return {
-      bg: 'bg-emerald-50/80 dark:bg-emerald-950/35',
-      border: 'border-emerald-200/80 dark:border-emerald-800/50',
-      text: 'text-emerald-950 dark:text-emerald-100',
-      badgeBg: 'bg-emerald-500/15 dark:bg-emerald-500/20 border-emerald-500/30',
-      badgeText: 'text-emerald-700 dark:text-emerald-300',
-      accent: 'text-emerald-600 dark:text-emerald-400',
-      dot: 'bg-emerald-500',
-    };
-  }
-  if (s.includes('hist') || s.includes('géo')) {
-    return {
-      bg: 'bg-orange-50/80 dark:bg-orange-950/35',
-      border: 'border-orange-200/80 dark:border-orange-800/50',
-      text: 'text-orange-950 dark:text-orange-100',
-      badgeBg: 'bg-orange-500/15 dark:bg-orange-500/20 border-orange-500/30',
-      badgeText: 'text-orange-700 dark:text-orange-300',
-      accent: 'text-orange-600 dark:text-orange-400',
-      dot: 'bg-orange-500',
-    };
-  }
-  return {
-    bg: 'bg-slate-50/90 dark:bg-slate-900/60',
-    border: 'border-slate-200/80 dark:border-white/10',
-    text: 'text-slate-900 dark:text-slate-100',
-    badgeBg: 'bg-teal-500/15 dark:bg-teal-500/20 border-teal-500/30',
-    badgeText: 'text-teal-700 dark:text-teal-300',
-    accent: 'text-teal-600 dark:text-teal-400',
-    dot: 'bg-teal-500',
-  };
-};
-
 interface ActiveMoveState {
   blockId: string;
   initialBlock: TimeBlock;
@@ -531,139 +76,6 @@ interface ActiveMoveState {
   currentStartMinutes: number;
   type: 'move' | 'resize-top' | 'resize-bottom';
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// SMART SCHEDULE OPTIMIZER
-// Chronobiology + Cognitive Load Theory priority classifier
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Returns a cognitive priority score for a subject name.
- * Lower = harder / more demanding (placed earlier in the day).
- * 1 → Deep analytical (Math, Physics-Chemistry)
- * 2 → Critical thinking (Philosophy, Economics)
- * 3 → Language / verbal (Arabic, French, English)
- * 4 → Memorisation / recall (History, Islamic, SVT facts)
- * 5 → Light review / general
- */
-const getSubjectCognitivePriority = (subject: string): number => {
-  const s = subject.toLowerCase();
-  // Tier 1 — Deep analytic (morning peak: 06h–10h)
-  if (s.includes('math') || s.includes('physique') || s.includes('chimie') || s.includes('pc'))
-    return 1;
-  // Tier 2 — Critical thinking (mid-morning: 10h–12h)
-  if (s.includes('philo') || s.includes('économie') || s.includes('sociolo') || s.includes('inform'))
-    return 2;
-  // Tier 3 — Language (midday: 12h–15h)
-  if (
-    s.includes('arab') || s.includes('français') || s.includes('anglais') ||
-    s.includes('franc') || s.includes('english') || s.includes('langue')
-  )
-    return 3;
-  // Tier 4 — Memorisation (afternoon: 15h–18h)
-  if (
-    s.includes('histoir') || s.includes('géograph') || s.includes('islamique') ||
-    s.includes('svt') || s.includes('vie') || s.includes('terre') ||
-    s.includes('tarbiya') || s.includes('islámi')
-  )
-    return 4;
-  // Tier 5 — Light / revision (evening: 18h+)
-  if (s.includes('révision') || s.includes('revision') || s.includes('activit') || s.includes('général'))
-    return 5;
-  return 3; // Default: treat as language tier
-};
-
-/**
- * Pure function: given the day's blocks, returns new start/end times for
- * study blocks only — sticker_activity blocks are left untouched.
- *
- * Algorithm:
- * 1. Separate study blocks from sticker (anchor) blocks.
- * 2. Determine window: min(startTime) → max(endTime) across ALL blocks.
- * 3. Sort stickers by their start time (they are fixed anchors).
- * 4. Sort study blocks by cognitive priority (1 = first).
- * 5. Fill study slots in the window, skipping over sticker time ranges.
- * 6. Returns array of { id, startTime, endTime } patches.
- */
-export const smartRedistribute = (
-  blocks: TimeBlock[]
-): { id: string; startTime: string; endTime: string }[] => {
-  if (blocks.length === 0) return [];
-
-  const studyBlocks = blocks
-    .filter((b) => b.type === 'study' && !b.isCompleted)
-    .sort((a, b) => getSubjectCognitivePriority(a.subject) - getSubjectCognitivePriority(b.subject));
-
-  const stickerBlocks = blocks
-    .filter((b) => b.type === 'sticker_activity' || b.isCompleted)
-    .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
-
-  if (studyBlocks.length === 0) return [];
-
-  // Window boundaries
-  const allStarts = blocks.map((b) => timeToMinutes(b.startTime));
-  const allEnds = blocks.map((b) => timeToMinutes(b.endTime));
-  const windowStart = Math.min(...allStarts);
-  const windowEnd = Math.max(...allEnds);
-
-  // Build list of "free" intervals by subtracting sticker ranges from the window
-  type Interval = { start: number; end: number };
-  const blocked: Interval[] = stickerBlocks.map((b) => ({
-    start: timeToMinutes(b.startTime),
-    end: timeToMinutes(b.endTime),
-  }));
-
-  // Compute free slots in the window
-  const freeSlots: Interval[] = [];
-  let cursor = windowStart;
-  for (const blk of blocked) {
-    if (blk.start > cursor) freeSlots.push({ start: cursor, end: blk.start });
-    cursor = Math.max(cursor, blk.end);
-  }
-  if (cursor < windowEnd) freeSlots.push({ start: cursor, end: windowEnd });
-
-  // Assign study blocks into free slots in order
-  const patches: { id: string; startTime: string; endTime: string }[] = [];
-  let slotIdx = 0;
-  let slotCursor = freeSlots[0]?.start ?? windowStart;
-
-  for (const sb of studyBlocks) {
-    const dur = timeToMinutes(sb.endTime) - timeToMinutes(sb.startTime);
-    let placed = false;
-
-    while (slotIdx < freeSlots.length) {
-      const slot = freeSlots[slotIdx];
-      // Advance cursor to slot start if needed
-      if (slotCursor < slot.start) slotCursor = slot.start;
-
-      if (slotCursor + dur <= slot.end) {
-        patches.push({
-          id: sb.id,
-          startTime: minutesToTime(slotCursor),
-          endTime: minutesToTime(slotCursor + dur),
-        });
-        slotCursor += dur;
-        placed = true;
-        break;
-      } else {
-        // Move to next slot
-        slotIdx++;
-        if (freeSlots[slotIdx]) slotCursor = freeSlots[slotIdx].start;
-      }
-    }
-
-    // If no slot fit: place at window end (overflow, rare case)
-    if (!placed) {
-      patches.push({
-        id: sb.id,
-        startTime: sb.startTime,
-        endTime: sb.endTime,
-      });
-    }
-  }
-
-  return patches;
-};
 
 export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
 
@@ -775,11 +187,12 @@ export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
     return () => clearInterval(interval);
   }, []);
 
-  // Check if a block is currently in progress (for live highlighting)
+  // Check if a block is currently in progress (for live highlighting, matching post-midnight NOW line)
   const isBlockActive = (block: TimeBlock): boolean => {
     const startM = timeToMinutes(block.startTime);
     const endM = timeToMinutes(block.endTime);
-    return currentTimeMinutes >= startM && currentTimeMinutes < endM;
+    const effectiveNow = currentTimeMinutes < 2 * 60 ? currentTimeMinutes + 24 * 60 : currentTimeMinutes;
+    return effectiveNow >= startM && effectiveNow < endM;
   };
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -788,41 +201,7 @@ export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
   // ─────────────────────────────────────────────────────────────────────────────
 
 
-  // Subject display name localization helper
-  const getSubjectDisplayName = (name: string) => {
-    if (!name) return '';
-    if (!isAr) return name;
-    switch (name) {
-      case 'Mathématiques':
-        return 'الرياضيات';
-      case 'Français':
-        return 'الفرنسية';
-      case 'Arabe':
-        return 'اللغة العربية';
-      case 'Anglais':
-        return 'اللغة الإنجليزية';
-      case 'Philosophie':
-        return 'الفلسفة';
-      case 'Éducation Islamique':
-        return 'التربية الإسلامية';
-      case 'Sciences de la Vie et de la Terre':
-        return 'علوم الحياة والأرض';
-      case 'Physique Chimie':
-        return 'الفيزياء والكيمياء';
-      case 'Histoire & Géographie':
-        return 'التاريخ والجغرافيا';
-      case 'Économie & Sociologie':
-        return 'الاقتصاد والاجتماع';
-      case 'Informatique':
-        return 'الإعلاميات';
-      case 'Révision Générale':
-        return 'مراجعة عامة';
-      case 'Activités & Équilibre':
-        return 'أنشطة واستراحة';
-      default:
-        return name;
-    }
-  };
+  const getSubjectDisplayName = (name: string) => localizeSubjectName(name, isAr);
 
   // Filter blocks for active day
   const selectedDateKey = computeDateKeyForDay(selectedDay);
@@ -1704,284 +1083,64 @@ export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
 
   return (
     <div className="space-y-4 pb-16 select-none font-sans text-slate-900 dark:text-slate-100">
-      {/* 1. TOP HEADER BAR: PLANNED TIME, SESSIONS, DATE SELECTOR & ADD BUTTON */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white/95 dark:bg-[#111827]/95 p-3.5 sm:p-4 rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-xs">
-        {/* Left: Stats Badges (1h planifiées • 0/1 sessions) & Direct Add Button */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span>
-              {plannedStudyMinutes > 0 ? formatDurationLabel(plannedStudyMinutes) : '0h'}{' '}
-              {isAr ? 'مخطط' : 'planifiées'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-400">
-            <Layers className="w-3.5 h-3.5 text-slate-400" />
-            <span>
-              {completedSessionsCount}/{totalSessionsCount} {isAr ? 'حصص' : 'sessions'}
-            </span>
-          </div>
-
-          {/* Daily Streak Flame Badge */}
-          <div
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${streakData.isTodayCompleted
-              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-xs'
-              : 'bg-slate-100/80 dark:bg-white/5 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-white/10'
-              }`}
-            title={
-              streakData.isTodayCompleted
-                ? isAr
-                  ? 'تم تأكيد إنجاز مهمة اليوم! شعلتك متوهجة 🔥'
-                  : 'Série validée aujourd\'hui 🔥'
-                : isAr
-                  ? 'اضغط على زر تأكيد المهمة [✓] لإشعال الشعلة اليومية'
-                  : 'Cochez une tâche pour allumer votre série'
-            }
-          >
-            <Flame
-              className={`w-3.5 h-3.5 ${streakData.isTodayCompleted ? 'text-amber-500 fill-current animate-pulse' : 'text-slate-400'
-                }`}
-            />
-            <span>
-              {streakData.currentStreak} {isAr ? 'أيام متتالية' : 'jours'}
-            </span>
-          </div>
-
-          {/* Today Completed & Calculated Study Hours */}
-          {completedStudyMinutes > 0 && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-              <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
-              <span>
-                {formatDurationLabel(completedStudyMinutes)} {isAr ? 'منجزة ومحسوبة' : 'validées'}
-              </span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => handleOpenAddNewBlock(8 * 60)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-700 hover:from-teal-500 hover:to-emerald-500 text-white text-xs font-bold transition-transform active:scale-95 shadow-md shadow-teal-600/20 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'إضافة حصة جديدة' : '+ Bloquer un créneau'}</span>
-          </button>
-
-          {/* Smart Schedule Optimizer Button */}
-          <button
-            type="button"
-            onClick={handleSmartRedistribute}
-            title={isAr ? 'توزيع ذكي وفق منطق الطاقة المعرفية' : 'Redistribution intelligente (charge cognitive)'}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 shadow-md cursor-pointer ${
-              isSmartDistributed
-                ? 'bg-violet-600 hover:bg-violet-500 text-white shadow-violet-500/25'
-                : 'bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-400 border border-violet-500/30'
-            }`}
-          >
-            <Brain className="w-3.5 h-3.5" />
-            <span>{isAr ? 'توزيع ذكي' : 'Optimiser'}</span>
-          </button>
-
-          {/* Consecutive Task Merge Mode Toggle — App V3 Feature */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsMergeMode(!isMergeMode);
-              chimePlayer.playChime('click');
-            }}
-            title={isAr ? 'دمج الحصص المتتالية ذات نفس المادة' : 'Fusionner les séances consécutives (même matière)'}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 shadow-md cursor-pointer ${
-              isMergeMode
-                ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-500/25'
-                : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>{isAr ? 'دمج' : 'Fusion'}</span>
-          </button>
-
-          {/* Revert to original button — visible only after smart redistribution */}
-          {isSmartDistributed && (
-            <button
-              type="button"
-              onClick={handleRevert}
-              title={isAr ? 'استعادة التوزيع الأصلي' : 'Restaurer le planning original'}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-xs font-bold transition-all active:scale-95 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{isAr ? 'تراجع' : 'Annuler'}</span>
-            </button>
-          )}
-        </div>
-
-        {/* Right: Day Selector Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-          <button
-            type="button"
-            onClick={() => setIsStudyHistoryOpen((open) => !open)}
-            aria-expanded={isStudyHistoryOpen}
-            className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all active:scale-95 cursor-pointer ${isStudyHistoryOpen ? 'border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300 shadow-xs' : 'border-slate-200/80 bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'}`}
-          >
-            <CalendarRange className="h-3.5 w-3.5" />
-            {isAr ? 'سجل الدراسة' : language === 'en' ? 'Study history' : 'Historique'}
-          </button>
-
-          {/* Quick jump to Today: «اختر مكان» button requested by user */}
-          <button
-            type="button"
-            onClick={() => {
-              const todayId = new Date().getDay();
-              setSelectedDay(todayId);
-              setIsStudyHistoryOpen(false);
-            }}
-            className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all active:scale-95 cursor-pointer shadow-xs ${
-              selectedDay === new Date().getDay()
-                ? 'border-sky-500/50 bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-1 ring-sky-500/30'
-                : 'border-slate-200/80 bg-slate-100/80 text-slate-700 hover:bg-slate-200/70 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
-            }`}
-            title={isAr ? 'الانتقال المباشر إلى اليوم الحالي' : language === 'fr' ? "Aller au jour d'aujourd'hui" : 'Go to today'}
-          >
-            <Compass className="h-3.5 w-3.5 text-sky-500 shrink-0" />
-            <span>{isAr ? 'اختر مكان' : language === 'fr' ? 'Aller à aujourd\'hui' : 'Go to today'}</span>
-          </button>
-
-          {DAYS_OF_WEEK.map((d) => {
-            const isSelected = selectedDay === d.id;
-            const isToday = d.id === new Date().getDay();
-            return (
-              <button
-                key={d.id}
-                onClick={() => setSelectedDay(d.id)}
-                className={`relative px-3.5 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer flex flex-col items-center justify-center min-h-[36px] ${isSelected
-                  ? 'bg-teal-600 text-white shadow-md shadow-teal-600/25'
-                  : isToday
-                    ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40 ring-1 ring-amber-400/30'
-                    : 'bg-slate-100/80 hover:bg-slate-200/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-              >
-                {/* Feature 1: Star ⭐ and today indicator above the day's name */}
-                {isToday && (
-                  <span className={`flex items-center gap-0.5 text-[9px] font-black leading-none mb-0.5 ${isSelected ? 'text-amber-200' : 'text-amber-500 dark:text-amber-400'}`}>
-                    <span className="text-[10px]">★</span>
-                    <span>{isAr ? 'اليوم' : language === 'fr' ? "Aujourd'hui" : 'Today'}</span>
-                  </span>
-                )}
-                <span>{isAr ? d.nameAr : d.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {isStudyHistoryOpen && <PlannerHistoryCalendar
-        timeBlocks={timeBlocks}
+      <PlannerHeaderBar
         language={language}
-        onAddBlock={handleOpenHistoryAdd}
-        onEditBlock={handleOpenHistoryEdit}
-        onToggleComplete={onToggleComplete}
-      />}
+        plannedStudyMinutes={plannedStudyMinutes}
+        completedSessionsCount={completedSessionsCount}
+        totalSessionsCount={totalSessionsCount}
+        completedStudyMinutes={completedStudyMinutes}
+        streakData={streakData}
+        selectedDay={selectedDay}
+        onSelectDay={setSelectedDay}
+        isSmartDistributed={isSmartDistributed}
+        isMergeMode={isMergeMode}
+        onToggleMergeMode={() => {
+          setIsMergeMode(!isMergeMode);
+          chimePlayer.playChime('click');
+        }}
+        isStudyHistoryOpen={isStudyHistoryOpen}
+        onToggleStudyHistory={() => setIsStudyHistoryOpen((open) => !open)}
+        onJumpToToday={() => {
+          setSelectedDay(new Date().getDay());
+          setIsStudyHistoryOpen(false);
+        }}
+        onOpenAddBlock={() => handleOpenAddNewBlock(8 * 60)}
+        onSmartRedistribute={handleSmartRedistribute}
+        onRevertSmart={handleRevert}
+      />
 
-      {/* 2. "ACTIVITÉS" STICKERS BAR (DRAG & DROP TO TIMETABLE) */}
-      <div className="bg-white/90 dark:bg-[#111827]/95 p-3 sm:p-3.5 rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-xs flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 px-1 shrink-0 flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-teal-500" />
-            {isAr ? 'أنشطة (اسحب وضع في الجدول)' : 'ACTIVITÉS (Glisser-Déposer)'}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {ACTIVITY_STICKERS.map((sticker) => {
-            const isBeingDragged = draggingSticker?.type === sticker.type;
-            const stickerTheme = getStickerTheme(sticker.type);
-            return (
-              <div
-                key={sticker.type}
-                draggable
-                onDragStart={(e) => {
-                  setDraggingSticker(sticker);
-                  e.dataTransfer.setData('text/plain', sticker.type);
-                  // 'copy' made the OS paint its copy cursor (a pointer with a
-                  // "+" badge) all over the timetable. The user asked for the
-                  // normal cursor, so advertise a plain 'move' instead — the
-                  // drop handler below still creates a brand-new block, so
-                  // nothing about the resulting behaviour changes.
-                  e.dataTransfer.effectAllowed = 'move';
-                  chimePlayer.playChime('click');
-                }}
-                onDragEnd={() => {
-                  setDraggingSticker(null);
-                  setStickerDropY(null);
-                  setStickerDropMinutes(null);
-                }}
-                onClick={() => handlePlaceActivitySticker(sticker)}
-                className={`group flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border cursor-grab active:cursor-grabbing select-none transition-all duration-150 hover:scale-105 active:scale-95 shadow-xs ${isBeingDragged
-                  ? 'opacity-40 scale-95 border-teal-500 ring-2 ring-teal-500/40'
-                  : `${stickerTheme.bg} ${stickerTheme.border} ${stickerTheme.text} hover:shadow-md`
-                  }`}
-                title={
-                  isAr
-                    ? `اسحب ${sticker.label} وضعه في الجدول (أو اضغط للوضع السريع)`
-                    : `Glissez ${sticker.label} sur le planning (ou cliquez pour placer)`
-                }
-              >
-                <div className="shrink-0 transition-transform group-hover:rotate-6">
-                  {STICKER_ICONS[sticker.type] || <Sparkles className="w-3.5 h-3.5" />}
-                </div>
-                <span>{sticker.label}</span>
-                <span className="text-[9px] opacity-60 font-mono hidden sm:inline">
-                  {sticker.defaultDurationMinutes}m
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 2.5 DAILY SUMMARY & PROGRESS ENGINE (App V3) */}
-      <div className="bg-white/90 dark:bg-[#111827]/95 p-3.5 sm:p-4 rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-xs space-y-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
-            <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
-            {isAr ? 'ملخص اليوم' : 'Résumé du jour'}
-          </span>
-
-          <div className="flex items-center gap-2 text-[11px] font-bold">
-            <span className="px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-mono">
-              {formatDurationLabel(totalStudyMinutes)} {isAr ? 'مخطط' : 'planifiées'}
-            </span>
-            <span className="px-2 py-1 rounded-lg bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20 font-mono">
-              {doneStudyCount}/{summaryBlocks.length} {isAr ? 'منجزة' : 'terminées'}
-            </span>
-            {selectedDay === new Date().getDay() && remainingStudyMinutes > 0 && (
-              <span className="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 font-mono">
-                {formatDurationLabel(remainingStudyMinutes)} {isAr ? 'متبقية' : 'restantes'}
-              </span>
-            )}
-            {getOverlappingBlocks.length > 0 && (
-              <span className="px-2 py-1 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25 flex items-center gap-1">
-                <AlertCircle className="w-3 h-3" />
-                {isAr ? 'تعارض في الجدول' : 'Conflit détecté'}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-white/[0.06] overflow-hidden border border-slate-200/60 dark:border-white/5">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-teal-500 via-emerald-500 to-emerald-400 transition-all duration-500 ease-out shadow-sm"
-            style={{ width: `${studyProgressPct}%` }}
+      {isStudyHistoryOpen && (
+        <Suspense fallback={<div className="h-48 rounded-3xl bg-slate-100 dark:bg-slate-900/60 animate-pulse" />}>
+          <PlannerHistoryCalendar
+            timeBlocks={timeBlocks}
+            language={language}
+            onAddBlock={handleOpenHistoryAdd}
+            onEditBlock={handleOpenHistoryEdit}
+            onToggleComplete={onToggleComplete}
           />
-        </div>
+        </Suspense>
+      )}
 
-        <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 dark:text-slate-400">
-          <span>{isAr ? 'التقدم' : 'Progression'}</span>
-          <span className="font-bold text-emerald-600 dark:text-emerald-400">{studyProgressPct}%</span>
-        </div>
-      </div>
+      <PlannerStickersAndSummary
+        language={language}
+        draggingSticker={draggingSticker}
+        onSetDraggingSticker={setDraggingSticker}
+        onResetDropPreview={() => {
+          setStickerDropY(null);
+          setStickerDropMinutes(null);
+        }}
+        onPlaceSticker={handlePlaceActivitySticker}
+        totalStudyMinutes={totalStudyMinutes}
+        doneStudyCount={doneStudyCount}
+        summaryBlocksCount={summaryBlocks.length}
+        selectedDay={selectedDay}
+        remainingStudyMinutes={remainingStudyMinutes}
+        overlappingBlocks={getOverlappingBlocks}
+        studyProgressPct={studyProgressPct}
+      />
 
       {/* 3. FLUID DRAG-TO-BLOCK & DRAG-TO-MOVE TIMETABLE MATRIX */}
-      <div className="relative bg-white/95 dark:bg-[#111827]/95 rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm p-4 sm:p-6 overflow-hidden">
+      <div className="bento-card relative bg-white/95 dark:bg-[#0B1728]/95 rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-xs p-4 sm:p-6 overflow-hidden">
         {/* Main Coordinate Grid */}
         {/* data-mybac-cursor opts this zone into the smooth two-layer cursor
             (PlannerCursor.tsx). It is the only place in the app where the
@@ -2054,9 +1213,9 @@ export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
                 className="absolute inset-x-0 flex items-center pointer-events-none -translate-y-1/2"
               >
                 {/* Left Time label */}
-                <div className="w-16 shrink-0 text-right pr-4 font-mono text-xs font-medium">
+                <div className="w-16 shrink-0 text-right pr-4 font-mono tabular-nums text-xs font-medium">
                   {isHour ? (
-                    <span className="font-bold text-slate-700 dark:text-slate-300">{displayTimelineTime(timeToMinutes(time))}</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-200">{displayTimelineTime(timeToMinutes(time))}</span>
                   ) : (
                     <span className="text-slate-400 dark:text-slate-600 text-[10px]">{displayTimelineTime(timeToMinutes(time))}</span>
                   )}
@@ -2541,12 +1700,31 @@ export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
           })}
         </div>
 
-        {/* Empty state hint */}
+        {/* Empty state hint using Kokonut UI StackedEmptyState */}
         {dayBlocks.length === 0 && !isDragging && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
-              {isAr ? 'لا توجد حصص لهذا اليوم — انقر + أو اسحب في الجدول لإضافة حصة' : 'Aucune tâche — cliquez + ou glissez pour bloquer une heure'}
-            </span>
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-4">
+            <div className="pointer-events-auto rounded-3xl bg-white/85 dark:bg-[#0D1422]/85 backdrop-blur-sm border border-slate-200/70 dark:border-white/[0.08] py-7 px-6 shadow-lg">
+              <StackedEmptyState
+                icon={CalendarClock}
+                accentClassName="bg-teal-600 text-white dark:bg-teal-500"
+                title={isAr ? 'لا توجد حصص مجدولة لهذا اليوم' : 'Aucune séance bloquée pour ce jour'}
+                description={
+                  isAr
+                    ? 'اسحب على الجدول الزمني أو أضف حصة دراسية جديدة لبدء التخطيط.'
+                    : 'Glissez sur la grille horaire ou ajoutez un créneau pour organiser votre journée.'
+                }
+                actions={
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAddNewBlock(8 * 60)}
+                    className="h-9 rounded-full bg-teal-600 hover:bg-teal-700 text-white px-4 font-bold text-xs shadow-xs transition-all cursor-pointer active:scale-95 flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'إضافة حصة الآن' : 'Bloquer un créneau'}</span>
+                  </button>
+                }
+              />
+            </div>
           </div>
         )}
       </div>
@@ -2591,978 +1769,60 @@ export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
         </div>
       )}
 
-      {/* 5. "AJOUTER / MODIFIER UNE TÂCHE" MODAL DIALOG */}
-      {isModalOpen && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setIsModalOpen(false);
-              setEditingBlockId(null);
-              setIsSubjectDropdownOpen(false);
-            }
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100 rounded-3xl max-w-lg w-full p-5 sm:p-7 border border-slate-200/80 dark:border-white/10 shadow-2xl space-y-4 my-6 animate-scale-in"
-          >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/10">
-              <div className="flex items-center gap-2.5">
-                <span className="p-2 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400">
-                  {editingBlockId ? (
-                    <Move className="w-4 h-4" />
-                  ) : modalMode === 'rapide' ? (
-                    <Zap className="w-4 h-4 text-amber-500" />
-                  ) : (
-                    <Sliders className="w-4 h-4" />
-                  )}
-                </span>
-                <div>
-                  <h2 className="text-base sm:text-lg font-bold font-['Outfit'] text-slate-900 dark:text-white leading-tight">
-                    {editingBlockId
-                      ? isAr ? 'تعديل الحصة' : 'Modifier la tâche'
-                      : modalMode === 'rapide'
-                        ? isAr ? 'إضافة سريعة لحصة' : 'Ajout rapide'
-                        : isAr ? 'تخصيص الحصة الدراسية' : 'Ajout détaillé'}
-                  </h2>
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                    {modalMode === 'rapide'
-                      ? isAr ? 'المادة والمدة بنقرات بسيطة' : 'Matière + durée en 3 clics'
-                      : isAr ? 'تحكم كامل في الأوقات والعنوان والملاحظات' : 'Contrôle complet des horaires et détails'}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsModalOpen(false);
-                  setEditingBlockId(null);
-                  setIsSubjectDropdownOpen(false);
-                }}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Mode Switcher Tabs */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-[#182030] border border-slate-200/60 dark:border-white/5">
-              <button
-                type="button"
-                onClick={() => {
-                  setModalMode('rapide');
-                  chimePlayer.playChime('click');
-                }}
-                className={`py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${modalMode === 'rapide'
-                  ? 'bg-teal-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-              >
-                <Zap className="w-3.5 h-3.5" />
-                <span>{isAr ? '⚡ السريع (3 نقرات)' : '⚡ Rapide'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setModalMode('precision');
-                  chimePlayer.playChime('click');
-                }}
-                className={`py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${modalMode === 'precision'
-                  ? 'bg-teal-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-              >
-                <Sliders className="w-3.5 h-3.5" />
-                <span>{isAr ? '🎯 وضع الدقة' : '🎯 Précision'}</span>
-              </button>
-            </div>
-
-            {/* Quick Natural Language & Title Bar */}
-            <div className="relative">
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <input
-                    type="text"
-                    value={naturalInput}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setNaturalInput(val);
-                      setTaskTitle(val);
-                    }}
-                    onBlur={() => {
-                      const raw = naturalInput.trim();
-                      if (raw) {
-                        const parsed = parseNaturalLanguageTask(raw);
-                        if (parsed.title) setTaskTitle(parsed.title);
-                        if (parsed.subject && !taskSubject) {
-                          setTaskSubject(parsed.subject);
-                          setSubjectError('');
-                        }
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        const raw = naturalInput.trim();
-                        if (raw) {
-                          const parsed = parseNaturalLanguageTask(raw);
-                          const effectiveTitle = parsed.title || raw;
-                          const effectiveSubject = (parsed.subject || taskSubject).trim();
-
-                          setTaskTitle(effectiveTitle);
-                          if (parsed.durationMins !== null && parsed.durationMins > 0) {
-                            setModalDurationMinutes(parsed.durationMins);
-                          }
-                          if (parsed.dayOffset === 1) {
-                            setModalDayOption('tomorrow');
-                          }
-                          if (parsed.subject) {
-                            setTaskSubject(parsed.subject);
-                            setSubjectError('');
-                          }
-
-                          if (effectiveSubject) {
-                            handleSaveModalTask(e, effectiveSubject, effectiveTitle);
-                            return;
-                          } else {
-                            setSubjectError(
-                              isAr
-                                ? 'تم اعتماد العنوان! يرجى اختيار المادة لإتمام الحفظ.'
-                                : 'Titre validé ! Veuillez choisir la matière pour enregistrer.'
-                            );
-                            chimePlayer.playChime('click');
-                            toast.info(
-                              isAr ? 'تم اعتماد العنوان ✓' : 'Titre validé ✓',
-                              effectiveTitle
-                            );
-                            return;
-                          }
-                        }
-                        handleSaveModalTask(e);
-                      }
-                    }}
-                    placeholder={
-                      isAr
-                        ? 'اكتب عنوان الحصة أو مثلاً: رياضيات 45 دقيقة...'
-                        : 'Titre de la tâche ou ex : maths 45min demain...'
-                    }
-                    className="w-full pl-9 pr-4 rtl:pl-4 rtl:pr-9 py-2.5 rounded-2xl bg-slate-50 dark:bg-[#182030] border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-teal-500 transition-colors"
-                  />
-                  <Sparkles className="w-4 h-4 text-teal-500 absolute left-3 rtl:left-auto rtl:right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-                <button
-                  type="button"
-                  onClick={handleApplyNaturalLanguage}
-                  className="px-3.5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-500 text-white transition-transform active:scale-95 cursor-pointer shadow-sm text-xs font-bold flex items-center gap-1.5 shrink-0"
-                  title={isAr ? 'تأكيد واعتماد العنوان (OK)' : 'Valider le titre (OK)'}
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span className="inline">{isAr ? 'تأكيد' : 'OK'}</span>
-                </button>
-              </div>
-
-              {/* Live confirmation badge when title is typed or adopted */}
-              {(taskTitle.trim() || naturalInput.trim()) && (
-                <div className="flex items-center gap-1.5 text-[11px] text-teal-600 dark:text-teal-400 font-semibold mt-1 px-1">
-                  <Check className="w-3 h-3 text-teal-500 shrink-0" />
-                  <span className="truncate">
-                    {isAr
-                      ? `العنوان المعتمد: "${taskTitle.trim() || naturalInput.trim()}"`
-                      : `Titre retenu : "${taskTitle.trim() || naturalInput.trim()}"`}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <form onSubmit={handleSaveModalTask} onKeyDown={handleFormKeyDown} className="space-y-4 text-xs">
-              {modalMode === 'rapide' ? (
-                /* ------------------------------------------------------------- */
-                /* REAL MINIMAL 'RAPIDE' FLOW (ZERO CLUTTER, 3 TAPS ONLY)       */
-                /* ------------------------------------------------------------- */
-                <div className="space-y-4">
-                  {/* 1. Subject Quick-Pick Chips Row (Single Tap, No Dropdown) */}
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                        <span>{isAr ? 'المادة الدراسية' : 'MATIÈRE'}</span>
-                        <span className="text-rose-500 font-bold">*</span>
-                      </label>
-                      {taskSubject && (
-                        <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400">
-                          {getSubjectDisplayName(taskSubject)} ✓
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-0.5 scroll-smooth">
-                      {BAC_SUBJECTS.map((s) => {
-                        const isSelected = taskSubject === s.name;
-                        return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => {
-                              setTaskSubject(s.name);
-                              setSubjectError('');
-                              chimePlayer.playChime('click');
-                            }}
-                            className={`px-3 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-2 cursor-pointer shrink-0 border ${isSelected
-                              ? 'bg-teal-600 text-white border-teal-500 shadow-md ring-2 ring-teal-500/30 scale-[1.02]'
-                              : 'bg-slate-50 dark:bg-[#182030] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-teal-500/40 hover:bg-slate-100 dark:hover:bg-slate-800/80'
-                              }`}
-                          >
-                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isSelected ? 'bg-white' : s.dotColor}`} />
-                            <span>{getSubjectDisplayName(s.name)}</span>
-                            {isSelected && <Check className="w-3.5 h-3.5 ml-0.5 rtl:mr-0.5" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {subjectError && (
-                      <p className="mt-1.5 text-[11px] text-rose-500 font-bold flex items-center gap-1 animate-pulse">
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>{subjectError}</span>
-                      </p>
-                    )}
-                  </div>
-
-                  {/* 2. Day Pills (Today / Tomorrow only) */}
-                  <div>
-                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                      {isAr ? 'اليوم' : 'JOUR'}
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setModalDayOption('today');
-                          chimePlayer.playChime('click');
-                        }}
-                        className={`py-2.5 px-4 rounded-2xl text-xs font-bold transition-all text-center cursor-pointer border ${modalDayOption === 'today'
-                          ? 'bg-teal-600 text-white border-teal-500 shadow-sm'
-                          : 'bg-slate-50 dark:bg-[#182030] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                          }`}
-                      >
-                        {isAr ? 'اليوم' : "Aujourd'hui"}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setModalDayOption('tomorrow');
-                          chimePlayer.playChime('click');
-                        }}
-                        className={`py-2.5 px-4 rounded-2xl text-xs font-bold transition-all text-center cursor-pointer border ${modalDayOption === 'tomorrow'
-                          ? 'bg-teal-600 text-white border-teal-500 shadow-sm'
-                          : 'bg-slate-50 dark:bg-[#182030] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                          }`}
-                      >
-                        {isAr ? 'غداً' : 'Demain'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 3. Comprehensive Precision Duration Control (Hours, Minutes, Stepper, Slider & Presets) */}
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                        <Timer className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                        <span>{isAr ? 'المدة الزمنية (بالساعات والدقائق بدقة)' : 'DURÉE DE LA SÉANCE (PRÉCISION)'}</span>
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/5 px-2 py-0.5 rounded-lg border border-slate-200/60 dark:border-white/10 hidden sm:inline">
-                          {displayTimelineTime(modalStartMinutes)} ➔ {displayTimelineTime(modalStartMinutes + modalDurationMinutes)}
-                        </span>
-                        <span className="font-mono text-xs font-black text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded-lg bg-teal-500/10 border border-teal-500/20">
-                          {isAr ? formatDurationArabic(modalDurationMinutes) : formatDurationLabel(modalDurationMinutes)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Direct Numeric Steppers for Hours and Exact Minutes */}
-                    <div className="grid grid-cols-2 gap-2 mb-2">
-                      {/* Hours Stepper & Direct Input */}
-                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-[#182030] border border-slate-200 dark:border-white/10 flex items-center justify-between">
-                        <button
-                          type="button"
-                          onClick={() => handleSetHours(Math.floor(modalDurationMinutes / 60) - 1)}
-                          className="w-7 h-7 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 hover:border-teal-500/40 text-slate-700 dark:text-slate-200 font-black text-sm flex items-center justify-center transition-all active:scale-90 cursor-pointer shadow-xs"
-                          title={isAr ? 'إنقاص ساعة' : '-1h'}
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <div className="flex items-center justify-center gap-1">
-                          <input
-                            type="number"
-                            min={0}
-                            max={12}
-                            value={Math.floor(modalDurationMinutes / 60)}
-                            onChange={(e) => handleSetHours(parseInt(e.target.value, 10) || 0)}
-                            className="w-10 text-center font-mono font-bold text-sm text-slate-900 dark:text-white bg-transparent focus:outline-none focus:ring-1 focus:ring-teal-500 rounded-md"
-                          />
-                          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                            {isAr ? 'ساعات' : 'heures'}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleSetHours(Math.floor(modalDurationMinutes / 60) + 1)}
-                          className="w-7 h-7 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 hover:border-teal-500/40 text-slate-700 dark:text-slate-200 font-black text-sm flex items-center justify-center transition-all active:scale-90 cursor-pointer shadow-xs"
-                          title={isAr ? 'زيادة ساعة' : '+1h'}
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      {/* Minutes Stepper with exact 1-minute manual input */}
-                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-[#182030] border border-slate-200 dark:border-white/10 flex items-center justify-between">
-                        <button
-                          type="button"
-                          onClick={() => handleAdjustMinutesDelta(-5)}
-                          className="w-7 h-7 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 hover:border-teal-500/40 text-slate-700 dark:text-slate-200 font-black text-sm flex items-center justify-center transition-all active:scale-90 cursor-pointer shadow-xs"
-                          title={isAr ? 'إنقاص 5 دقائق' : '-5m'}
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <div className="flex items-center justify-center gap-1">
-                          <input
-                            type="number"
-                            min={0}
-                            max={59}
-                            value={modalDurationMinutes % 60}
-                            onChange={(e) => handleSetMinutes(parseInt(e.target.value, 10) || 0)}
-                            className="w-10 text-center font-mono font-bold text-sm text-slate-900 dark:text-white bg-transparent focus:outline-none focus:ring-1 focus:ring-teal-500 rounded-md"
-                          />
-                          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                            {isAr ? 'دقائق' : 'minutes'}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleAdjustMinutesDelta(+5)}
-                          className="w-7 h-7 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 hover:border-teal-500/40 text-slate-700 dark:text-slate-200 font-black text-sm flex items-center justify-center transition-all active:scale-90 cursor-pointer shadow-xs"
-                          title={isAr ? 'زيادة 5 دقائق' : '+5m'}
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Fine-Tuning Minute Adjustment Chips */}
-                    <div className="flex items-center justify-between gap-1 mb-2">
-                      {[
-                        { delta: -15, label: '-15د' },
-                        { delta: -5, label: '-5د' },
-                        { delta: -1, label: '-1د' },
-                        { delta: +1, label: '+1د' },
-                        { delta: +5, label: '+5د' },
-                        { delta: +15, label: '+15د' },
-                        { delta: +30, label: '+30د' },
-                      ].map((b) => (
-                        <button
-                          key={b.label}
-                          type="button"
-                          onClick={() => handleAdjustMinutesDelta(b.delta)}
-                          className="flex-1 py-1 px-0.5 rounded-lg bg-slate-100 dark:bg-white/5 hover:bg-teal-50 dark:hover:bg-teal-950/50 border border-slate-200/60 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-300 font-mono text-[10px] font-bold text-center transition-all active:scale-95 cursor-pointer shadow-2xs"
-                          title={isAr ? `تعديل ${b.label}` : `${b.delta} min`}
-                        >
-                          {b.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Continuous 1-Minute Precision Slider */}
-                    <div className="space-y-1 mb-2 px-0.5">
-                      <input
-                        type="range"
-                        min={1}
-                        max={360}
-                        step={1}
-                        value={modalDurationMinutes}
-                        onChange={(e) => setModalDurationMinutes(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                        className="w-full accent-teal-600 cursor-pointer h-1.5 bg-slate-200 dark:bg-slate-800 rounded-lg"
-                      />
-                      <div className="flex items-center justify-between text-[9px] font-mono text-slate-400 dark:text-slate-500">
-                        <span>1د</span>
-                        <span>25د</span>
-                        <span>45د</span>
-                        <span>1س</span>
-                        <span>1س30</span>
-                        <span>2س</span>
-                        <span>3س</span>
-                        <span>6س</span>
-                      </div>
-                    </div>
-
-                    {/* Quick Presets Row */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                      {[
-                        { mins: 15, label: '15m' },
-                        { mins: 25, label: '25m (Pomo)' },
-                        { mins: 30, label: '30m' },
-                        { mins: 45, label: '45m' },
-                        { mins: 60, label: '1h' },
-                        { mins: 75, label: '1h15' },
-                        { mins: 90, label: '1h30' },
-                        { mins: 120, label: '2h' },
-                        { mins: 150, label: '2h30' },
-                        { mins: 180, label: '3h' },
-                      ].map((p) => {
-                        const isSelected = modalDurationMinutes === p.mins;
-                        return (
-                          <button
-                            key={p.mins}
-                            type="button"
-                            onClick={() => {
-                              handleDurationPresetClick(p.mins);
-                              chimePlayer.playChime('click');
-                            }}
-                            className={`px-2.5 py-1 rounded-xl font-mono text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap shrink-0 ${isSelected
-                              ? 'bg-teal-600 text-white border-teal-500 shadow-sm ring-1 ring-teal-400'
-                              : 'bg-white dark:bg-[#182030] border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                            }`}
-                          >
-                            {p.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                /* ------------------------------------------------------------- */
-                /* 'PRECISION' FULL FORM (COLLAPSED & STREAMLINED)               */
-                /* ------------------------------------------------------------- */
-                <div className="space-y-4">
-                  {/* 1. Subject Field (Chips + Optional Dropdown) */}
-                  <div ref={subjectDropdownRef} className="relative">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-[11px] font-extrabold uppercase tracking-wider text-teal-600 dark:text-teal-400 flex items-center gap-1">
-                        <span>{isAr ? 'المادة' : 'MATIÈRE'}</span>
-                        <span className="text-rose-500 font-black">*</span>
-                      </label>
-                      {subjectError && (
-                        <span className="text-[11px] text-rose-500 font-bold flex items-center gap-1 animate-pulse">
-                          <AlertCircle className="w-3 h-3" />
-                          <span>{subjectError}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Quick chips shortcut row in precision mode */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2">
-                      {BAC_SUBJECTS.slice(0, 6).map((s) => {
-                        const isSelected = taskSubject === s.name;
-                        return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => {
-                              setTaskSubject(s.name);
-                              setSubjectError('');
-                              setIsSubjectDropdownOpen(false);
-                            }}
-                            className={`px-2.5 py-1 rounded-xl text-[11px] font-medium whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer border ${isSelected
-                              ? 'bg-teal-600 text-white border-teal-500 font-bold shadow-xs'
-                              : 'bg-slate-50 dark:bg-[#182030] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:border-slate-300'
-                              }`}
-                          >
-                            <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-white' : s.dotColor}`} />
-                            <span>{getSubjectDisplayName(s.name)}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsSubjectDropdownOpen(!isSubjectDropdownOpen)}
-                      className={`w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-[#182030] border text-slate-900 dark:text-slate-100 font-medium flex items-center justify-between transition-all cursor-pointer ${subjectError
-                        ? 'border-rose-500 ring-2 ring-rose-500/30'
-                        : taskSubject
-                          ? 'border-teal-500/50 hover:border-teal-500'
-                          : 'border-slate-200 dark:border-white/15 hover:border-teal-500/40'
-                        }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        {taskSubject ? (
-                          <>
-                            <span
-                              className={`w-2.5 h-2.5 rounded-full shrink-0 ${BAC_SUBJECTS.find((s) => s.name === taskSubject)?.dotColor || 'bg-teal-500'
-                                }`}
-                            />
-                            <span className="truncate font-semibold text-slate-900 dark:text-slate-100">
-                              {getSubjectDisplayName(taskSubject)}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1.5">
-                            <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                            <span>
-                              {isAr ? 'اختر المادة * (إجباري)' : 'Sélectionner une matière *'}
-                            </span>
-                          </span>
-                        )}
-                      </div>
-                      <ChevronDown
-                        className={`w-4 h-4 text-slate-400 transition-transform ${isSubjectDropdownOpen ? 'rotate-180 text-teal-600 dark:text-teal-400' : ''
-                          }`}
-                      />
-                    </button>
-
-                    {/* Dropdown Options List */}
-                    {isSubjectDropdownOpen && (
-                      <div className="absolute top-full left-0 right-0 mt-1 z-50 bg-white dark:bg-[#182030] border border-slate-200 dark:border-white/10 rounded-2xl max-h-52 overflow-y-auto no-scrollbar shadow-2xl p-1.5 ring-1 ring-black/10 dark:ring-black/50">
-                        <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase border-b border-slate-100 dark:border-white/5 mb-1">
-                          {isAr ? 'قائمة المواد' : 'Matières disponibles'}
-                        </div>
-                        {BAC_SUBJECTS.map((s) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => {
-                              setTaskSubject(s.name);
-                              setSubjectError('');
-                              setIsSubjectDropdownOpen(false);
-                            }}
-                            className={`w-full p-2 rounded-xl text-left rtl:text-right text-xs font-semibold flex items-center justify-between hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer ${taskSubject === s.name
-                              ? 'text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-500/30'
-                              : 'text-slate-700 dark:text-slate-300'
-                              }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span className={`w-2.5 h-2.5 rounded-full ${s.dotColor}`} />
-                              <span>{getSubjectDisplayName(s.name)}</span>
-                            </div>
-                            {taskSubject === s.name && <Check className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 2. Jour Selection (Today / Tomorrow / Custom Day) */}
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-                      {isAr ? 'اليوم' : 'JOUR'}
-                    </label>
-
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setModalDayOption('today');
-                          setModalCustomDay(selectedDay);
-                        }}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${modalDayOption === 'today'
-                          ? 'bg-teal-600 text-white shadow-sm border border-teal-500'
-                          : 'bg-slate-100 dark:bg-[#182030] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                          }`}
-                      >
-                        {isAr ? 'اليوم' : "Aujourd'hui"}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setModalDayOption('tomorrow');
-                          setModalCustomDay((selectedDay + 1) % 7);
-                        }}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${modalDayOption === 'tomorrow'
-                          ? 'bg-teal-600 text-white shadow-sm border border-teal-500'
-                          : 'bg-slate-100 dark:bg-[#182030] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                          }`}
-                      >
-                        {isAr ? 'غداً' : 'Demain'}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setModalDayOption('custom')}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${modalDayOption === 'custom' || modalDayOption === 'week'
-                          ? 'bg-teal-600 text-white shadow-sm border border-teal-500'
-                          : 'bg-slate-100 dark:bg-[#182030] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                          }`}
-                      >
-                        <Calendar className="w-3 h-3" />
-                        <span>{isAr ? 'يوم مخصص' : 'Autre jour'}</span>
-                      </button>
-                    </div>
-
-                    {(modalDayOption === 'custom' || modalDayOption === 'week') && (
-                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2">
-                        {DAYS_OF_WEEK.map((d) => (
-                          <button
-                            key={d.id}
-                            type="button"
-                            onClick={() => {
-                              setModalCustomDay(d.id);
-                              chimePlayer.playChime('click');
-                            }}
-                            className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${modalCustomDay === d.id
-                              ? 'bg-teal-600 text-white shadow-xs'
-                              : 'bg-slate-100 dark:bg-[#182030] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                              }`}
-                          >
-                            {isAr ? d.shortAr : d.short}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 3. Duration Section (Presets Primary, Custom Time Expandable) */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                        <Timer className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                        <span>{isAr ? 'المدة الزمنية' : 'DURÉE DE LA SÉANCE'}</span>
-                      </label>
-                      <span className="font-mono text-xs font-bold text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded-lg bg-teal-500/10 border border-teal-500/20">
-                        {formatDurationLabel(modalDurationMinutes)}
-                      </span>
-                    </div>
-
-                    {/* Primary Duration Presets */}
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {[
-                        { mins: 5, label: '5m' },
-                        { mins: 10, label: '10m' },
-                        { mins: 15, label: '15m' },
-                        { mins: 25, label: '25m (Pomo)' },
-                        { mins: 30, label: '30m' },
-                        { mins: 45, label: '45m' },
-                        { mins: 60, label: '1h' },
-                        { mins: 75, label: '1h15' },
-                        { mins: 90, label: '1h30' },
-                        { mins: 120, label: '2h' },
-                        { mins: 150, label: '2h30' },
-                        { mins: 180, label: '3h' },
-                        { mins: 240, label: '4h' },
-                      ].map((p) => {
-                        const isSelected = modalDurationMinutes === p.mins;
-                        return (
-                          <button
-                            key={p.mins}
-                            type="button"
-                            onClick={() => {
-                              handleDurationPresetClick(p.mins);
-                              chimePlayer.playChime('click');
-                            }}
-                            className={`px-2.5 py-1 rounded-xl font-mono text-[11px] font-bold transition-all cursor-pointer border ${isSelected
-                              ? 'bg-teal-600 text-white border-teal-500 shadow-sm ring-1 ring-teal-400'
-                              : 'bg-white dark:bg-[#182030] border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                              }`}
-                          >
-                            {p.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Expandable Custom Time Sub-panel */}
-                    <div className="pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setIsCustomTimeExpanded(!isCustomTimeExpanded)}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-[#182030]/60 hover:bg-slate-200/60 dark:hover:bg-[#182030] text-slate-700 dark:text-slate-300 transition-colors text-xs font-semibold cursor-pointer border border-slate-200/60 dark:border-white/5"
-                      >
-                        <div className="flex items-center gap-2">
-                          <Clock className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                          <span>{isAr ? 'تخصيص أوقات البدء والانتهاء والدقائق' : "Ajuster l'horaire précis (début, fin, slider)"}</span>
-                        </div>
-                        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isCustomTimeExpanded ? 'rotate-180' : ''}`} />
-                      </button>
-
-                      {isCustomTimeExpanded && (
-                        <div className="mt-2.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#182030] border border-slate-200/80 dark:border-white/10 space-y-3 animate-scale-in">
-                          {/* Start Time & End Time Inputs */}
-                          <div className="grid grid-cols-2 gap-2.5">
-                            <div>
-                              <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">
-                                {isAr ? 'وقت البدء' : 'Heure de début'}
-                              </label>
-                              <input
-                                type="time"
-                                value={minutesToClockInput(modalStartMinutes)}
-                                onChange={(e) => {
-                                  const mins = clockInputToTimelineMinutes(e.target.value, modalStartMinutes);
-                                  setModalStartMinutes(mins);
-                                  setModalDurationMinutes((duration) => Math.min(duration, TIMETABLE_END_HOUR * 60 - mins));
-                                }}
-                                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 font-mono font-bold text-xs focus:outline-none focus:border-teal-500"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">
-                                {isAr ? 'وقت الانتهاء' : 'Heure de fin'}
-                              </label>
-                              <input
-                                type="time"
-                                value={minutesToClockInput(modalStartMinutes + modalDurationMinutes)}
-                                onChange={(e) => {
-                                  const clockMinutes = timeToMinutes(e.target.value);
-                                  const endMins = modalStartMinutes >= 24 * 60 || clockMinutes <= modalStartMinutes
-                                    ? clockMinutes + 24 * 60
-                                    : clockMinutes;
-                                  setModalDurationMinutes(Math.max(1, Math.min(TIMETABLE_END_HOUR * 60 - modalStartMinutes, endMins - modalStartMinutes)));
-                                }}
-                                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 font-mono font-bold text-xs focus:outline-none focus:border-teal-500"
-                              />
-                            </div>
-                          </div>
-
-                          {/* Live Badges Display (Début -> Durée -> Fin) */}
-                          <div className="grid grid-cols-3 gap-2 text-center pt-1">
-                            <div className="p-2 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/60 dark:border-white/5">
-                              <span className="text-[9px] text-slate-400 dark:text-slate-500 uppercase font-bold block">
-                                {isAr ? 'البداية' : 'Début'}
-                              </span>
-                              <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-                                {displayTimelineTime(modalStartMinutes)}
-                              </span>
-                            </div>
-
-                            <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/80 border border-teal-500/40 flex flex-col justify-center items-center shadow-xs">
-                              <span className="text-[9px] text-teal-700 dark:text-teal-400 uppercase font-bold block">
-                                {isAr ? 'المدة' : 'Durée'}
-                              </span>
-                              <span className="font-mono text-xs font-black text-teal-800 dark:text-teal-200">
-                                {formatDurationLabel(modalDurationMinutes)}
-                              </span>
-                            </div>
-
-                            <div className="p-2 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/60 dark:border-white/5">
-                              <span className="text-[9px] text-slate-400 dark:text-slate-500 uppercase font-bold block">
-                                {isAr ? 'النهاية' : 'Fin'}
-                              </span>
-                              <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-                                {displayTimelineTime(modalStartMinutes + modalDurationMinutes)}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Custom Hours and Minutes Direct Number Inputs */}
-                          <div className="flex items-center gap-2">
-                            <div className="flex-1 flex items-center gap-1.5 bg-white dark:bg-[#111827] p-1.5 rounded-xl border border-slate-200 dark:border-white/10">
-                              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 px-1">
-                                {isAr ? 'ساعات:' : 'Heures:'}
-                              </span>
-                              <input
-                                type="number"
-                                min={0}
-                                max={12}
-                                value={Math.floor(modalDurationMinutes / 60)}
-                                onChange={(e) => {
-                                  const h = Math.max(0, parseInt(e.target.value, 10) || 0);
-                                  const m = modalDurationMinutes % 60;
-                                  setModalDurationMinutes(Math.max(1, h * 60 + m));
-                                }}
-                                className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#182030] text-center font-mono font-bold text-teal-700 dark:text-teal-300 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
-                              />
-                            </div>
-
-                            <div className="flex-1 flex items-center gap-1.5 bg-white dark:bg-[#111827] p-1.5 rounded-xl border border-slate-200 dark:border-white/10">
-                              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 px-1">
-                                {isAr ? 'دقائق:' : 'Minutes:'}
-                              </span>
-                              <input
-                                type="number"
-                                min={0}
-                                max={59}
-                                step={1}
-                                value={modalDurationMinutes % 60}
-                                onChange={(e) => {
-                                  const m = Math.max(0, Math.min(59, parseInt(e.target.value, 10) || 0));
-                                  const h = Math.floor(modalDurationMinutes / 60);
-                                  setModalDurationMinutes(Math.max(1, h * 60 + m));
-                                }}
-                                className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#182030] text-center font-mono font-bold text-teal-700 dark:text-teal-300 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
-                              />
-                            </div>
-                          </div>
-                          {/* Fine-Tuning Minute Adjustment Chips */}
-                          <div className="flex items-center justify-between gap-1 pt-1">
-                            {[
-                              { delta: -15, label: '-15د' },
-                              { delta: -5, label: '-5د' },
-                              { delta: -1, label: '-1د' },
-                              { delta: +1, label: '+1د' },
-                              { delta: +5, label: '+5د' },
-                              { delta: +15, label: '+15د' },
-                              { delta: +30, label: '+30د' },
-                            ].map((b) => (
-                              <button
-                                key={b.label}
-                                type="button"
-                                onClick={() => handleAdjustMinutesDelta(b.delta)}
-                                className="flex-1 py-1 px-0.5 rounded-lg bg-white dark:bg-[#111827] hover:bg-teal-50 dark:hover:bg-teal-950/50 border border-slate-200/60 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-300 font-mono text-[10px] font-bold text-center transition-all active:scale-95 cursor-pointer shadow-2xs"
-                                title={isAr ? `تعديل ${b.label}` : `${b.delta} min`}
-                              >
-                                {b.label}
-                              </button>
-                            ))}
-                          </div>
-
-                          {/* Interactive Duration Slider */}
-                          <div className="space-y-1 pt-1">
-                            <input
-                              type="range"
-                              min={1}
-                              max={360}
-                              step={1}
-                              value={modalDurationMinutes}
-                              onChange={(e) => setModalDurationMinutes(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                              className="w-full accent-teal-600 cursor-pointer h-2 bg-slate-200 dark:bg-slate-800 rounded-lg"
-                            />
-                            <div className="flex items-center justify-between text-[9px] font-mono text-slate-400 dark:text-slate-500 px-1">
-                              <span>1m</span>
-                              <span>15m</span>
-                              <span>1h</span>
-                              <span>2h</span>
-                              <span>3h</span>
-                              <span>4h</span>
-                              <span>6h</span>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 4. Optional Details Expandable Section (Title & Notes) */}
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setIsDetailsExpanded(!isDetailsExpanded)}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-[#182030]/60 hover:bg-slate-200/60 dark:hover:bg-[#182030] text-slate-700 dark:text-slate-300 transition-colors text-xs font-semibold cursor-pointer border border-slate-200/60 dark:border-white/5"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Pencil className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                        <span>{isAr ? 'العنوان والملاحظات (اختياري)' : 'Titre & notes (optionnel)'}</span>
-                        {(taskTitle || taskNotes) && (
-                          <span className="w-2 h-2 rounded-full bg-teal-500" />
-                        )}
-                      </div>
-                      <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isDetailsExpanded ? 'rotate-180' : ''}`} />
-                    </button>
-
-                    {isDetailsExpanded && (
-                      <div className="mt-2.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#182030] border border-slate-200/80 dark:border-white/10 space-y-3 animate-scale-in">
-                        {/* Title Field */}
-                        <div>
-                          <div className="flex items-center justify-between mb-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                              {isAr ? 'العنوان المخصص' : 'Titre personnalisé'}
-                            </label>
-                            <span className="text-[10px] text-slate-400 font-medium">
-                              {isAr ? 'اختياري' : 'Facultatif'}
-                            </span>
-                          </div>
-                          <input
-                            type="text"
-                            placeholder={
-                              isAr
-                                ? 'مثال: حل مسائل الدوران، حفظ النص...'
-                                : 'Ex: Résolution exercices nombres complexes...'
-                            }
-                            value={taskTitle}
-                            onChange={(e) => {
-                              setTaskTitle(e.target.value);
-                              setNaturalInput(e.target.value);
-                            }}
-                            className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 font-medium text-xs placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-teal-500 transition-colors"
-                          />
-                          <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
-                            {isAr
-                              ? '💡 إذا تُرك فارغاً، يُعتمد اسم المادة كعنوان تلقائياً.'
-                              : '💡 Si vide, le nom de la matière sera utilisé automatiquement.'}
-                          </p>
-                        </div>
-
-                        {/* Notes Field */}
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                            {isAr ? 'ملاحظات وأهداف الحصة' : 'Notes & objectifs de la séance'}
-                          </label>
-                          <textarea
-                            rows={2}
-                            value={taskNotes}
-                            onChange={(e) => setTaskNotes(e.target.value)}
-                            placeholder={
-                              isAr
-                                ? 'أي تفاصيل، روابط تمارين، أهداف إنجاز...'
-                                : 'Objectifs, pages à réviser, exercices ciblés...'
-                            }
-                            className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 font-medium text-xs placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-teal-500 transition-colors resize-none"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Modal Footer Actions */}
-              <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-white/10">
-                {editingBlockId ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onDeleteTimeBlock(editingBlockId);
-                      setIsModalOpen(false);
-                      setEditingBlockId(null);
-                      setIsSubjectDropdownOpen(false);
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span>{isAr ? 'حذف' : 'Supprimer'}</span>
-                  </button>
-                ) : (
-                  <div />
-                )}
-
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsModalOpen(false);
-                      setEditingBlockId(null);
-                      setIsSubjectDropdownOpen(false);
-                    }}
-                    className="px-4 py-2 rounded-xl text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white font-semibold transition-colors cursor-pointer"
-                  >
-                    {isAr ? 'إلغاء' : 'Annuler'}
-                  </button>
-
-                  <button
-                    type="submit"
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-700 hover:from-teal-500 hover:to-emerald-500 text-white font-bold transition-transform active:scale-95 shadow-md shadow-teal-600/25 cursor-pointer"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>
-                      {editingBlockId
-                        ? isAr
-                          ? 'تحديث الحصة'
-                          : 'Mettre à jour'
-                        : isAr
-                          ? 'حفظ الحصة'
-                          : 'Enregistrer'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <PlannerTaskModal
+        isOpen={isModalOpen}
+        language={language}
+        editingBlockId={editingBlockId}
+        modalMode={modalMode}
+        setModalMode={setModalMode}
+        naturalInput={naturalInput}
+        setNaturalInput={setNaturalInput}
+        taskTitle={taskTitle}
+        setTaskTitle={setTaskTitle}
+        taskSubject={taskSubject}
+        setTaskSubject={setTaskSubject}
+        subjectError={subjectError}
+        setSubjectError={setSubjectError}
+        taskNotes={taskNotes}
+        setTaskNotes={setTaskNotes}
+        modalDayOption={modalDayOption}
+        setModalDayOption={setModalDayOption}
+        modalCustomDay={modalCustomDay}
+        setModalCustomDay={setModalCustomDay}
+        selectedDay={selectedDay}
+        modalStartMinutes={modalStartMinutes}
+        setModalStartMinutes={setModalStartMinutes}
+        modalDurationMinutes={modalDurationMinutes}
+        setModalDurationMinutes={setModalDurationMinutes}
+        isCustomTimeExpanded={isCustomTimeExpanded}
+        setIsCustomTimeExpanded={setIsCustomTimeExpanded}
+        isDetailsExpanded={isDetailsExpanded}
+        setIsDetailsExpanded={setIsDetailsExpanded}
+        isSubjectDropdownOpen={isSubjectDropdownOpen}
+        setIsSubjectDropdownOpen={setIsSubjectDropdownOpen}
+        subjectDropdownRef={subjectDropdownRef}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingBlockId(null);
+          setIsSubjectDropdownOpen(false);
+        }}
+        onApplyNaturalLanguage={handleApplyNaturalLanguage}
+        onNotifyTitleValidated={(title) =>
+          toast.info(isAr ? 'تم اعتماد العنوان ✓' : 'Titre validé ✓', title)
+        }
+        onDurationPresetClick={handleDurationPresetClick}
+        onSetHours={handleSetHours}
+        onSetMinutes={handleSetMinutes}
+        onAdjustMinutesDelta={handleAdjustMinutesDelta}
+        onSaveModalTask={handleSaveModalTask}
+        onFormKeyDown={handleFormKeyDown}
+        onDeleteBlock={(blockId) => {
+          onDeleteTimeBlock(blockId);
+          setIsModalOpen(false);
+          setEditingBlockId(null);
+          setIsSubjectDropdownOpen(false);
+        }}
+      />
     </div>
   );
 };
