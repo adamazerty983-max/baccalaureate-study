@@ -6,6 +6,7 @@ import {
   Compass,
   Flame,
   Layers,
+  Orbit,
   Plus,
   RotateCcw,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ interface PlannerHeaderBarProps {
   onOpenAddBlock: () => void;
   onSmartRedistribute: () => void;
   onRevertSmart: () => void;
+  onLaunchInWorld?: () => void;
 }
 
 /** Planner Top Bar: summary pills, Kokonut UI Add CTA, optimizers, History toggle, «اختر مكان», and day pills with Today star. */
@@ -53,6 +55,7 @@ export const PlannerHeaderBar: React.FC<PlannerHeaderBarProps> = ({
   onOpenAddBlock,
   onSmartRedistribute,
   onRevertSmart,
+  onLaunchInWorld,
 }) => {
   const isAr = language === 'ar';
   const todayId = new Date().getDay();
@@ -123,6 +126,18 @@ export const PlannerHeaderBar: React.FC<PlannerHeaderBarProps> = ({
             {isAr ? 'إضافة حصة جديدة' : 'Bloquer un créneau'}
           </span>
         </GradientButton>
+
+        {onLaunchInWorld && (
+          <button
+            type="button"
+            onClick={onLaunchInWorld}
+            title={isAr ? 'انتقل إلى عالمك الـ 3D وابدأ الدراسة والبناء' : language === 'fr' ? 'Ouvrir Mon Monde 3D et lancer la séance' : 'Open My 3D World & Start Building'}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/25 transition-all active:scale-95 cursor-pointer"
+          >
+            <Orbit className="w-3.5 h-3.5" />
+            <span>{isAr ? 'ابدأ في عالمي' : language === 'fr' ? 'Monde 3D' : 'My 3D World'}</span>
+          </button>
+        )}
 
         {/* Smart Schedule Optimizer Button */}
         <button

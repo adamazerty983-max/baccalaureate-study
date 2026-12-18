@@ -1,4 +1,6 @@
 import { AppSettings, FullAppData, HomeworkItem, LectureNote, QuizItem, TaskItem, TimeBlock } from '../types';
+import { createInitialStudyUniverseState, migrateStudyUniverseState } from '../features/study-universe/progression';
+import { createInitialSanctuaryState, migrateSanctuaryState } from '../features/study-universe/sanctuaryProgression';
 import {
   INITIAL_GOALS,
   INITIAL_GRADES,
@@ -18,7 +20,7 @@ const STORAGE_KEY = 'baccalaureate_study_hub_fresh_v4';
 
 export function getInitialAppData(): FullAppData {
   return {
-    version: 4,
+    version: 5,
     settings: INITIAL_SETTINGS,
     tasks: INITIAL_TASKS,
     quizzes: INITIAL_QUIZZES,
@@ -31,6 +33,8 @@ export function getInitialAppData(): FullAppData {
     habits: INITIAL_HABITS,
     habitLogs: {},
     weeklyReviews: INITIAL_WEEKLY_REVIEWS,
+    studyUniverse: createInitialStudyUniverseState(),
+    sanctuary: createInitialSanctuaryState(),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -46,7 +50,7 @@ export function loadStoredAppData(): FullAppData {
     }
     const parsed = JSON.parse(raw) as Partial<FullAppData>;
     return {
-      version: parsed.version || 3,
+      version: Math.max(5, parsed.version || 4),
       settings: {
         ...INITIAL_SETTINGS,
         ...(parsed.settings || {}),
@@ -76,6 +80,8 @@ export function loadStoredAppData(): FullAppData {
       habits: parsed.habits || [],
       habitLogs: parsed.habitLogs || {},
       weeklyReviews: parsed.weeklyReviews || {},
+      studyUniverse: migrateStudyUniverseState(parsed.studyUniverse),
+      sanctuary: migrateSanctuaryState(parsed.sanctuary),
       updatedAt: parsed.updatedAt || new Date().toISOString(),
     };
   } catch (err) {

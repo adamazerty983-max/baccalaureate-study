@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="820" viewBox="0 0 1800 820">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#111b2d"/><stop offset="1" stop-color="#090f1c"/></linearGradient>
+ <linearGradient id="ground" x2="0" y2="1"><stop stop-color="#426f6d"/><stop offset="1" stop-color="#1b394a"/></linearGradient>
+ <linearGradient id="dome" x2="0" y2="1"><stop stop-color="#b9f0df" stop-opacity=".92"/><stop offset="1" stop-color="#378b8a" stop-opacity=".8"/></linearGradient>
+</defs>
+<rect width="1800" height="820" fill="url(#bg)"/>
+<text x="86" y="81" font-family="Segoe UI,Arial,sans-serif" font-size="16" letter-spacing="4" fill="#9bb3d5">STUDY UNIVERSE / REFERENCE 04</text>
+<text x="86" y="139" font-family="Segoe UI,Arial,sans-serif" font-size="40" fill="#eff4ff" font-weight="650">Construction is visible in the model itself</text>
+<text x="88" y="175" font-family="Segoe UI,Arial,sans-serif" font-size="17" fill="#a9bad4">Quiet assembly, driven by active Focus elapsed time; paused means every moving part holds still</text>
+<g transform="translate(74 230)" font-family="Segoe UI,Arial,sans-serif">
+ <g fill="#17243a" stroke="#7187aa" stroke-opacity=".4">
+  <rect width="258" height="470" rx="22"/><rect x="282" width="258" height="470" rx="22"/><rect x="564" width="258" height="470" rx="22"/><rect x="846" width="258" height="470" rx="22"/><rect x="1128" width="258" height="470" rx="22"/><rect x="1410" width="258" height="470" rx="22"/>
+ </g>
+ <g transform="translate(129 248)">
+  <path d="m-72 17 72-35 72 35-72 37Z" fill="#314c55"/><ellipse cy="13" rx="47" ry="21" fill="none" stroke="#a5dfc6" stroke-width="3" opacity=".7"/>
+  <circle cy="-16" r="8" fill="#b9e8d7"/>
+ </g>
+ <g transform="translate(411 248)">
+  <path d="m-72 17 72-35 72 35-72 37Z" fill="#314c55"/><ellipse cy="13" rx="47" ry="21" fill="none" stroke="#a5dfc6" stroke-width="3"/>
+  <path d="M-48 14-48-3 0-27 48-3 48 14 0 38Z" fill="#abb2a7"/><path d="M-33 1 0-15 33 1 0 17Z" fill="#a5dfc6"/>
+ </g>
+ <g transform="translate(693 248)">
+  <path d="m-72 17 72-35 72 35-72 37Z" fill="#314c55"/>
+  <path d="M-48 14-48-3 0-27 48-3 48 14 0 38Z" fill="#abb2a7"/>
+  <path d="M-29 10v-53m58 53v-53M-29-43H29" stroke="#d1dfdc" stroke-width="6" fill="none"/>
+ </g>
+ <g transform="translate(975 248)">
+  <path d="m-72 17 72-35 72 35-72 37Z" fill="#314c55"/>
+  <path d="M-48 14-48-3 0-27 48-3 48 14 0 38Z" fill="#abb2a7"/>
+  <path d="M-29 10v-53m58 53v-53M-29-43H29" stroke="#d1dfdc" stroke-width="6" fill="none"/>
+  <path d="M-38-41Q0-93 38-41L0-16Z" fill="#62928b" stroke="#a5dfc6" stroke-width="3"/>
+ </g>
+ <g transform="translate(1257 248)">
+  <path d="m-72 17 72-35 72 35-72 37Z" fill="#314c55"/>
+  <path d="M-48 14-48-3 0-27 48-3 48 14 0 38Z" fill="#abb2a7"/>
+  <path d="M-29 10v-53m58 53v-53M-29-43H29" stroke="#d1dfdc" stroke-width="6" fill="none"/>
+  <path d="M-43-41Q0-104 43-41L0-13Z" fill="url(#dome)" stroke="#c5fff0" stroke-width="3"/>
+  <path d="M-40-40 40-40M0-78V-17" stroke="#dafbef" stroke-width="3" opacity=".75"/>
+  <path d="M-54-37v-44m108 44v-44M-54-81H54" stroke="#f0bb70" stroke-width="4" fill="none"/>
+ </g>
+ <g transform="translate(1539 248)">
+  <path d="m-72 17 72-35 72 35-72 37Z" fill="#314c55"/>
+  <path d="M-48 14-48-3 0-27 48-3 48 14 0 38Z" fill="#abb2a7"/>
+  <path d="M-29 10v-53m58 53v-53M-29-43H29" stroke="#d1dfdc" stroke-width="6" fill="none"/>
+  <path d="M-43-41Q0-104 43-41L0-13Z" fill="url(#dome)" stroke="#c5fff0" stroke-width="3"/>
+  <path d="M-40-40 40-40M0-78V-17" stroke="#dafbef" stroke-width="3" opacity=".75"/>
+  <path d="M-54-37v-44m108 44v-44M-54-81H54" stroke="#f0bb70" stroke-width="4" fill="none"/>
+  <ellipse cy="-40" rx="52" ry="8" fill="none" stroke="#a5dfc6" stroke-width="4"/>
+  <path d="M0-93v-24m-12 24 12-16 12 16Z" fill="#c9fbe6"/>
+ </g>
+ <g text-anchor="middle">
+  <text x="129" y="392" fill="#eff4ff" font-size="19" font-weight="650">Empty plot</text><text x="129" y="424" fill="#9fb2ce" font-size="14">land + small beacon</text>
+  <text x="411" y="392" fill="#eff4ff" font-size="19" font-weight="650">Foundation</text><text x="411" y="424" fill="#9fb2ce" font-size="14">pad + base ring</text>
+  <text x="693" y="392" fill="#eff4ff" font-size="19" font-weight="650">Framework</text><text x="693" y="424" fill="#9fb2ce" font-size="14">columns lock in</text>
+  <text x="975" y="392" fill="#eff4ff" font-size="19" font-weight="650">Partial</text><text x="975" y="424" fill="#9fb2ce" font-size="14">first shell panels</text>
+  <text x="1257" y="392" fill="#eff4ff" font-size="19" font-weight="650">Advanced</text><text x="1257" y="424" fill="#9fb2ce" font-size="14">details + lighting</text>
+  <text x="1539" y="392" fill="#eff4ff" font-size="19" font-weight="650">Completed</text><text x="1539" y="424" fill="#9fb2ce" font-size="14">finished silhouette</text>
+ </g>
+</g>
+<text x="88" y="769" font-family="Segoe UI,Arial,sans-serif" font-size="15" fill="#9fb2ce">Do not substitute a picker, image, countdown decoration, or progress bar for visible geometric assembly.</text>
+</svg>

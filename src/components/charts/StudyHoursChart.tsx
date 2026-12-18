@@ -12,6 +12,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { AppLanguage, TimeBlock, WeeklyReviewData } from '../../types';
+import type { SanctuaryStudySession } from '../../features/study-universe/sanctuaryTypes';
 import { getT } from '../../utils/i18n';
 import {
   ZoomLevel,
@@ -24,6 +25,7 @@ import {
 
 export interface StudyHoursChartProps {
   timeBlocks: TimeBlock[];
+  sanctuarySessions?: SanctuaryStudySession[];
   weeklyReviews?: Record<string, WeeklyReviewData>;
   academicYearStartDate?: string;
   baccalaureateDate?: string;
@@ -35,6 +37,7 @@ export interface StudyHoursChartProps {
 
 const StudyHoursChartInner: React.FC<StudyHoursChartProps> = ({
   timeBlocks,
+  sanctuarySessions = [],
   weeklyReviews = {},
   academicYearStartDate,
   baccalaureateDate,
@@ -84,8 +87,9 @@ const StudyHoursChartInner: React.FC<StudyHoursChartProps> = ({
       academicYearStartDate,
       baccalaureateDate,
       language: currentLang,
+      sanctuarySessions,
     });
-  }, [timeBlocks, zoom, weekOffset, weeklyReviews, academicYearStartDate, baccalaureateDate, currentLang]);
+  }, [timeBlocks, sanctuarySessions, zoom, weekOffset, weeklyReviews, academicYearStartDate, baccalaureateDate, currentLang]);
 
   // Handle zoom change with short opacity cross-fade
   const handleZoomChange = useCallback((newZoom: ZoomLevel) => {

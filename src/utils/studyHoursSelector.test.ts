@@ -369,5 +369,46 @@ describe('studyHoursSelector', () => {
       expect(data.maxY).toBe(10);
       expect(data.points).toHaveLength(7);
     });
+
+    it('merges standalone Sanctuary sessions without double-counting blocks already linked by timeBlockId', () => {
+      const blocks: TimeBlock[] = [
+        {
+          id: 'b-linked',
+          dayOfWeek: 1,
+          dateKey: '2026-10-19',
+          startTime: '08:00',
+          endTime: '10:00', // 2h
+          title: 'Math',
+          subject: 'math',
+          isCompleted: true,
+          type: 'study',
+        },
+      ];
+
+      const map = buildDailyStudyHoursMap(blocks, [
+        {
+          sessionId: 's-linked',
+          studySeconds: 7200, // 2h already counted by b-linked
+          timeBlockId: 'b-linked',
+          occurrenceDateKey: '2026-10-19',
+          subject: 'math',
+          title: 'Math',
+          dateKey: '2026-10-19',
+          appliedSeconds: 7200,
+          occurredAt: '2026-10-19T10:00:00Z',
+        },
+        {
+          sessionId: 's-standalone',
+          studySeconds: 1800, // 0.5h standalone
+          subject: 'english',
+          title: 'English',
+          dateKey: '2026-10-19',
+          appliedSeconds: 1800,
+          occurredAt: '2026-10-19T15:00:00Z',
+        },
+      ]);
+
+      expect(map['2026-10-19']).toBeCloseTo(2.5);
+    });
   });
 });

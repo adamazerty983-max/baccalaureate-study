@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
-import { X } from 'lucide-react';
+import { ArrowUpRight, Rocket, Sparkles, X, Zap } from 'lucide-react';
 import { AppLanguage, FullAppData, TaskItem, TaskType } from '../types';
 import { BAC_SUBJECTS, getSubjectCoefficient } from '../utils/constants';
 import { evaluateTaskUrgency } from '../utils/taskVisualConfig';
@@ -16,6 +16,17 @@ import { QuickLaunchpadRow } from './dashboard/QuickLaunchpadRow';
 import { chimePlayer } from '../utils/audio';
 import { getT } from '../utils/i18n';
 import { calculateDailyStreak, getLocalDateStr, getWeekDaysStreakStatus } from '../utils/streak';
+import {
+  SANCTUARY_WORLDS,
+  getSanctuaryWorldById,
+  localizeSanctuary,
+} from '../features/study-universe/sanctuaryCatalog';
+import {
+  createInitialSanctuaryState,
+  getSanctuaryWorldProgress,
+  syncCompletedTimeBlocksToBank,
+} from '../features/study-universe/sanctuaryProgression';
+import type { SanctuaryLanguage } from '../features/study-universe/sanctuaryTypes';
 
 const StudyHoursChart = lazy(() =>
   import('./charts/StudyHoursChart').then((m) => ({ default: m.StudyHoursChart }))
@@ -233,6 +244,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const weekDays = useMemo(() => {
     return getWeekDaysStreakStatus(streakData.completedDates, language);
   }, [streakData.completedDates, language]);
+
+  const sanctuarySummary = useMemo(() => {
+    const locale: SanctuaryLanguage = language === 'ar' || language === 'fr' ? language : 'en';
+    const synced = syncCompletedTimeBlocksToBank(
+      appData.sanctuary || createInitialSanctuaryState(),
+      appData.timeBlocks || []
+    );
+    const worldDef = getSanctuaryWorldById(synced.currentWorldId) || SANCTUARY_WORLDS[0];
+    const progress = getSanctuaryWorldProgress(synced, worldDef.id);
+    const bankedMins = Math.floor(synced.bankedBuildSeconds / 60);
+    const colonyTier = Math.min(3, Math.floor((streakData.currentStreak + synced.completedElementIds.length) / 5));
+    return { locale, synced, worldDef, progress, bankedMins, colonyTier };
+  }, [appData.sanctuary, appData.timeBlocks, streakData.currentStreak, language]);
 
   const activityRings = useMemo<ActivityData[]>(() => {
     const goals = appData.goals || [];
@@ -498,6 +522,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <Suspense fallback={<StudyHoursChartSkeleton />}>
         <StudyHoursChart
           timeBlocks={appData.timeBlocks}
+          sanctuarySessions={appData.sanctuary ? Object.values(appData.sanctuary.sessions) : undefined}
           weeklyReviews={appData.weeklyReviews}
           academicYearStartDate={appData.settings.academicYearStartDate}
           baccalaureateDate={appData.settings.baccalaureateDate}
@@ -508,6 +533,75 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </Suspense>
 
       <CalendarHeatmap appData={appData} language={language} />
+
+      {/* Compact 3D Living Study World Mini-Card */}
+      <div className="bento-card relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-[#121a30] to-indigo-950/95 text-white p-4 sm:p-5 border border-indigo-500/25 shadow-lg">
+        <div className="absolute -top-12 -end-10 h-36 w-36 rounded-full bg-amber-400/15 blur-2xl pointer-events-none" />
+        <div className="absolute -bottom-12 -start-10 h-36 w-36 rounded-full bg-indigo-500/20 blur-2xl pointer-events-none" />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+              <Rocket className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" />
+                  {isAr ? 'عالمي ثلاثي الأبعاد' : language === 'fr' ? 'Mon Monde 3D' : 'My 3D Study World'}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-indigo-200">
+                  {isAr ? `المستوى ${sanctuarySummary.synced.level}` : `Lv.${sanctuarySummary.synced.level}`}
+                </span>
+                {sanctuarySummary.bankedMins >= 1 && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-bold inline-flex items-center gap-1">
+                    <Zap className="w-2.5 h-2.5 fill-current" />
+                    +{sanctuarySummary.bankedMins}m
+                  </span>
+                )}
+              </div>
+              <div className="text-sm sm:text-base font-extrabold truncate">
+                {localizeSanctuary(sanctuarySummary.worldDef.name, sanctuarySummary.locale)}
+              </div>
+              <div className="flex items-center gap-3 text-[11px] text-slate-300 flex-wrap">
+                <span>
+                  {sanctuarySummary.progress.completedElements}/{sanctuarySummary.progress.totalElements}{' '}
+                  {isAr ? 'منشآت مكتملة' : language === 'fr' ? 'structures bâties' : 'structures built'}
+                </span>
+                <span className="text-slate-500">·</span>
+                <span className="text-emerald-300 font-semibold">
+                  {isAr
+                    ? `نشاط المستعمرة: ${['هادئ', 'نشيط', 'مزدهر', 'خارق'][sanctuarySummary.colonyTier]}`
+                    : language === 'fr'
+                      ? `Vie colonie : ${['Calme', 'Active', 'Florissante', 'Débordante'][sanctuarySummary.colonyTier]}`
+                      : `Colony life: ${['Calm', 'Active', 'Thriving', 'Bustling'][sanctuarySummary.colonyTier]}`}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3.5 sm:min-w-[230px] justify-between sm:justify-end">
+            <div className="flex-1 sm:w-28 space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-mono font-bold text-indigo-200">
+                <span>{Math.round(sanctuarySummary.progress.ratio * 100)}%</span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-400 via-sky-400 to-amber-400 transition-all duration-500"
+                  style={{ width: `${Math.round(sanctuarySummary.progress.ratio * 100)}%` }}
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('studyuniverse')}
+              className="px-3.5 py-2 rounded-2xl bg-white text-slate-950 hover:bg-amber-300 text-xs font-extrabold shadow-md inline-flex items-center gap-1.5 transition-all cursor-pointer shrink-0 active:scale-95"
+            >
+              <span>{isAr ? 'دخول العالم' : language === 'fr' ? 'Entrer' : 'Open World'}</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
 
       <QuickLaunchpadRow
         language={language}

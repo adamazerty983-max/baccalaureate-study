@@ -11,6 +11,7 @@ import {
   Layers,
   Move,
   Pencil,
+  Play,
   Plus,
   Sparkles,
   Trash2,
@@ -18,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { ActivitySticker, AppLanguage, StickerActivityType, TaskItem, TimeBlock } from '../../types';
+import type { WorldFocusLaunchPayload } from '../../features/study-universe/sanctuaryTypes';
 import { ACTIVITY_STICKERS, BAC_SUBJECTS } from '../../utils/constants';
 import { useToast } from '../shared/Toast';
 import { chimePlayer } from '../../utils/audio';
@@ -66,6 +68,8 @@ interface TimeBlockingTabProps {
   onUpdateTimeBlock: (block: TimeBlock) => void;
   onDeleteTimeBlock: (blockId: string) => void;
   onToggleComplete: (blockId: string, occurrenceDateKey: string, isCompleted: boolean, useSelectedDate?: boolean) => void;
+  onLaunchBlockInWorld?: (payload: WorldFocusLaunchPayload) => void;
+  onOpenWorldTab?: () => void;
 }
 
 interface ActiveMoveState {
@@ -86,6 +90,8 @@ export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
   onUpdateTimeBlock,
   onDeleteTimeBlock,
   onToggleComplete,
+  onLaunchBlockInWorld,
+  onOpenWorldTab,
 }) => {
   const isAr = language === 'ar';
   const toast = useToast();
@@ -719,6 +725,36 @@ export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
   };
 
   // Open Edit Dialog for a block
+  const handleLaunchWorldFocus = (block: TimeBlock, durationMinutes: number) => {
+    if (!onLaunchBlockInWorld) return;
+    chimePlayer.playChime('click');
+    onLaunchBlockInWorld({
+      launchId: `launch-${block.id}-${Date.now()}`,
+      timeBlockId: block.id,
+      occurrenceDateKey: selectedDateKey,
+      title: block.title,
+      subject: block.subject || 'general',
+      plannedMinutes: Math.max(5, durationMinutes),
+      startTime: block.startTime,
+      endTime: block.endTime,
+    });
+  };
+
+  const handleHeaderLaunchInWorld = () => {
+    const studyCandidates = dayBlocks.filter((b) => b.type !== 'sticker_activity');
+    const candidate =
+      studyCandidates.find((b) => isBlockActive(b) && !b.isCompleted) ||
+      studyCandidates.find((b) => !b.isCompleted) ||
+      studyCandidates[0];
+    if (candidate && onLaunchBlockInWorld) {
+      const dur = Math.max(5, timeToMinutes(candidate.endTime) - timeToMinutes(candidate.startTime));
+      handleLaunchWorldFocus(candidate, dur);
+      return;
+    }
+    chimePlayer.playChime('click');
+    onOpenWorldTab?.();
+  };
+
   const handleOpenEditBlock = (block: TimeBlock) => {
     setEditingBlockId(block.id);
     setModalExactDateKey(null);
@@ -1107,6 +1143,7 @@ export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
         onOpenAddBlock={() => handleOpenAddNewBlock(8 * 60)}
         onSmartRedistribute={handleSmartRedistribute}
         onRevertSmart={handleRevert}
+        onLaunchInWorld={onLaunchBlockInWorld || onOpenWorldTab ? handleHeaderLaunchInWorld : undefined}
       />
 
       {isStudyHistoryOpen && (
@@ -1530,6 +1567,20 @@ export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
                         </span>
                       )}
 
+                      {onLaunchBlockInWorld && block.type !== 'sticker_activity' && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleLaunchWorldFocus(block, duration);
+                          }}
+                          className="p-1 rounded-md text-indigo-600 dark:text-indigo-300 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 cursor-pointer transition-colors"
+                          title={isAr ? 'ابدأ التركيز في عالمي' : language === 'fr' ? 'Lancer dans Mon Monde' : 'Focus in My World'}
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={(e) => {
@@ -1621,6 +1672,23 @@ export const TimeBlockingTab: React.FC<TimeBlockingTabProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1 shrink-0">
+                        {onLaunchBlockInWorld && block.type !== 'sticker_activity' && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleLaunchWorldFocus(block, duration);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-indigo-700 dark:text-indigo-200 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 cursor-pointer transition-all active:scale-95"
+                            title={isAr ? 'ابدأ التركيز والبناء في عالمي' : language === 'fr' ? 'Construire dans Mon Monde' : 'Build in My World'}
+                          >
+                            <Play className="w-3 h-3 fill-current shrink-0" />
+                            <span>
+                              {isAr ? 'ابدأ في عالمي' : language === 'fr' ? 'Monde 3D' : 'My World'}
+                            </span>
+                          </button>
+                        )}
+
                         <span className="text-[10px] sm:text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300 bg-black/5 dark:bg-black/40 px-2 py-0.5 rounded-lg border border-slate-200/60 dark:border-white/10">
                           {startTimeFormatted} - {endTimeFormatted}
                         </span>

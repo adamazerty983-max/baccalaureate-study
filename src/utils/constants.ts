@@ -348,6 +348,8 @@ export const INITIAL_SETTINGS: AppSettings = {
   lastSyncedAt: null,
   chimeSoundEnabled: true,
   soundVolume: 0.65,
+  worldAmbientEnabled: true,
+  worldAmbientVolume: 0.35,
   autoSave: true,
   favorites: ['quizzes', 'homework', 'planner'],
   notifications: INITIAL_NOTIFICATIONS_PREFERENCES,

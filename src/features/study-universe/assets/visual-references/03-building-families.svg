@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="950" viewBox="0 0 1600 950">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#111b2d"/><stop offset="1" stop-color="#090f1c"/></linearGradient>
+ <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#a7ede1"/><stop offset="1" stop-color="#368b92"/></linearGradient>
+ <linearGradient id="shell" x2="0" y2="1"><stop stop-color="#d8e6d5"/><stop offset="1" stop-color="#789796"/></linearGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<rect width="1600" height="950" fill="url(#bg)"/>
+<text x="91" y="94" font-family="Segoe UI,Arial,sans-serif" font-size="17" letter-spacing="4" fill="#9bb3d5">STUDY UNIVERSE / REFERENCE 03</text>
+<text x="91" y="154" font-family="Segoe UI,Arial,sans-serif" font-size="42" fill="#eff4ff" font-weight="650">One visual language, several silhouettes</text>
+<text x="93" y="191" font-family="Segoe UI,Arial,sans-serif" font-size="18" fill="#a9bad4">Keep each function recognizable from a small isometric view</text>
+<g stroke="#7e91b3" stroke-opacity=".3" fill="#17243a">
+ <rect x="88" y="252" width="342" height="553" rx="24"/><rect x="468" y="252" width="342" height="553" rx="24"/>
+ <rect x="848" y="252" width="342" height="553" rx="24"/><rect x="1228" y="252" width="284" height="553" rx="24"/>
+</g>
+<g opacity=".5" filter="url(#soft)" fill="#69d6ca"><ellipse cx="253" cy="628" rx="86" ry="25"/><ellipse cx="633" cy="628" rx="86" ry="25"/><ellipse cx="1013" cy="628" rx="86" ry="25"/><ellipse cx="1367" cy="628" rx="78" ry="25"/></g>
+<!-- Habitat -->
+<g transform="translate(248 473)">
+ <path d="M-82 99 0 59 82 99 0 140Z" fill="#365c62" stroke="#a5dfc6" stroke-width="3"/>
+ <path d="M-55 100v-18l55-26 55 26v18L0 128Z" fill="#6d9387"/>
+ <path d="M-55 82Q0-17 55 82L0 107Z" fill="url(#glass)" stroke="#d0f9e7" stroke-width="3"/>
+ <path d="M0 61v45m-27-46 27 46m27-46L0 106" stroke="#c6f1df" stroke-width="3" fill="none"/>
+ <path d="M-15 117v-25h30v25" fill="#445d70"/><path d="M-10 102h20" stroke="#ffdf9d" stroke-width="3"/>
+ <ellipse cx="0" cy="142" rx="89" ry="12" fill="none" stroke="#a5dfc6" stroke-width="4"/>
+</g>
+<!-- Reactor -->
+<g transform="translate(628 492)">
+ <path d="m-75 91 75-36 76 36-76 39Z" fill="#365c62" stroke="#f1bb68" stroke-width="3"/>
+ <path d="M-49 91V24l49-24 49 24v67L0 116Z" fill="#526f7b"/>
+ <path d="M-34 26v58m68-58v58" stroke="#c1d9d4" stroke-width="7"/>
+ <path d="M0 27 26 49 0 72-26 49Z" fill="#80e0d5" stroke="#fff0ba" stroke-width="3"/>
+ <path d="M0 0v-36m-19 39L-29-19m48 22 10-21" stroke="#f1bb68" stroke-width="6"/>
+ <ellipse cx="0" cy="34" rx="61" ry="13" fill="none" stroke="#f1bb68" stroke-width="4"/>
+</g>
+<!-- Laboratory -->
+<g transform="translate(1008 493)">
+ <path d="m-85 91 85-42 85 42-85 43Z" fill="#365c62" stroke="#a8da86" stroke-width="3"/>
+ <path d="M-61 92V37l61-31 61 31v55L0 123Z" fill="#677f83"/>
+ <path d="M-44 49v36m31-51v58m26-58v58m31-42v36" stroke="url(#glass)" stroke-width="13"/>
+ <path d="M-64 37 0 5l64 32" fill="none" stroke="#d6e3d6" stroke-width="8"/>
+ <path d="M-35 13q35-51 70 0" fill="#58a6a0" opacity=".85" stroke="#c9fff0" stroke-width="3"/>
+ <circle cx="0" cy="-37" r="9" fill="#d7ffdc"/>
+</g>
+<!-- Spaceport -->
+<g transform="translate(1366 502)">
+ <path d="m-83 95 83-41 83 41-83 42Z" fill="#365c62" stroke="#d8a6df" stroke-width="3"/>
+ <path d="M-64 93v-14l64-31 64 31v14L0 126Z" fill="#768b91"/>
+ <path d="M-34 78v-49h12v49m44 0V29h12v49" fill="#c5d6d1"/>
+ <path d="M-37 29 0 12l37 17" fill="none" stroke="#d8a6df" stroke-width="7"/>
+ <path d="M0 3v-59" stroke="#9bd8e1" stroke-width="8"/>
+ <path d="M0-82Q-13-60-9-39L0-30 9-39Q13-60 0-82Z" fill="#d8a6df" stroke="#eff4ff" stroke-width="3"/>
+ <path d="M-66 115h132" stroke="#fff0ba" stroke-width="5" stroke-dasharray="4 10"/>
+</g>
+<g font-family="Segoe UI,Arial,sans-serif" text-anchor="middle">
+ <text x="259" y="716" font-size="22" fill="#eff4ff" font-weight="650">Habitat</text><text x="259" y="749" font-size="15" fill="#9fb2ce">dome + welcoming entry</text>
+ <text x="639" y="716" font-size="22" fill="#eff4ff" font-weight="650">Energy center</text><text x="639" y="749" font-size="15" fill="#9fb2ce">compact core + cooling fins</text>
+ <text x="1019" y="716" font-size="22" fill="#eff4ff" font-weight="650">Research lab</text><text x="1019" y="749" font-size="15" fill="#9fb2ce">glass wing + raised dome</text>
+ <text x="1370" y="716" font-size="22" fill="#eff4ff" font-weight="650">Spaceport</text><text x="1370" y="749" font-size="15" fill="#9fb2ce">landing deck + beacon</text>
+</g>
+<text x="94" y="875" font-family="Segoe UI,Arial,sans-serif" font-size="15" fill="#9fb2ce">Additional procedural variants: communications · advanced science · industrial complex · planetary observatory</text>
+</svg>

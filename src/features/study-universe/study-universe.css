@@ -1,0 +1,342 @@
+.study-universe {
+  --universe-ink: #172638;
+  --universe-muted: #6a7889;
+  --universe-panel: rgba(255, 255, 255, 0.94);
+  --universe-panel-soft: #f6f8fb;
+  --universe-border: rgba(81, 104, 132, 0.15);
+  --universe-accent: #46b9a2;
+  --universe-accent-dark: #168a7e;
+  --universe-shadow: 0 12px 34px rgba(24, 44, 71, 0.08);
+  color: var(--universe-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  min-height: 100%;
+  padding: clamp(0.75rem, 1.8vw, 1.5rem);
+}
+
+.dark .study-universe {
+  --universe-ink: #e9f0fb;
+  --universe-muted: #9cacbf;
+  --universe-panel: rgba(17, 29, 45, 0.94);
+  --universe-panel-soft: #16243a;
+  --universe-border: rgba(160, 184, 214, 0.13);
+  --universe-accent: #54c9b0;
+  --universe-accent-dark: #72d8c2;
+  --universe-shadow: 0 14px 38px rgba(0, 0, 0, 0.22);
+}
+
+.study-universe * { box-sizing: border-box; }
+.study-universe button { font: inherit; }
+.study-universe button:focus-visible { outline: 3px solid rgba(49, 190, 163, 0.75); outline-offset: 2px; }
+
+.study-universe-header,
+.study-universe-heading,
+.study-universe-layout,
+.study-universe-section-heading,
+.study-universe-section-heading > div,
+.study-universe-current-planet-title,
+.study-universe-player-top,
+.study-universe-detail-header,
+.study-universe-small-heading,
+.study-universe-objectives-heading,
+.study-universe-xp-copy,
+.study-universe-current-progress > div,
+.study-universe-detail-progress > div {
+  display: flex;
+  align-items: center;
+}
+
+.study-universe-header { justify-content: space-between; gap: 1rem; }
+.study-universe-heading { gap: 0.85rem; min-width: 0; }
+.study-universe-heading-icon,
+.study-universe-section-icon,
+.study-universe-building-glyph,
+.study-universe-detail-icon,
+.study-universe-metric-icon {
+  align-items: center;
+  background: linear-gradient(145deg, #d9f8ef, #e1efff);
+  border: 1px solid rgba(30, 174, 148, 0.16);
+  border-radius: 14px;
+  color: #168a7e;
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+}
+.study-universe-heading-icon { height: 47px; width: 47px; }
+.dark .study-universe-heading-icon,
+.dark .study-universe-section-icon,
+.dark .study-universe-building-glyph,
+.dark .study-universe-detail-icon,
+.dark .study-universe-metric-icon { background: linear-gradient(145deg, #153c3e, #1b3550); color: #74ddc4; }
+.study-universe-heading h1 { font-size: clamp(1.35rem, 2.1vw, 1.85rem); letter-spacing: -0.035em; line-height: 1.1; margin: 0; }
+.study-universe-heading p:last-child { color: var(--universe-muted); font-size: 0.88rem; margin: 0.28rem 0 0; }
+.study-universe-eyebrow { color: var(--universe-muted); display: block; font-size: 0.7rem; font-weight: 750; letter-spacing: 0.105em; margin: 0 0 0.24rem; text-transform: uppercase; }
+.study-universe-focus-button,
+.study-universe-secondary-button,
+.study-universe-explore-button {
+  align-items: center;
+  background: #172d42;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: white;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.83rem;
+  font-weight: 700;
+  gap: 0.5rem;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0.65rem 0.9rem;
+  transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+  white-space: nowrap;
+}
+.study-universe-focus-button { background: linear-gradient(115deg, #168a7e, #2da996); box-shadow: 0 7px 18px rgba(22, 138, 126, 0.2); }
+.study-universe-secondary-button { background: var(--universe-panel-soft); border-color: var(--universe-border); color: var(--universe-ink); }
+.study-universe-explore-button { background: transparent; border-color: var(--universe-border); color: var(--universe-ink); width: 100%; }
+.study-universe-focus-button:hover,
+.study-universe-secondary-button:hover,
+.study-universe-explore-button:hover { transform: translateY(-1px); }
+.study-universe-focus-button:hover { background: #117b72; box-shadow: 0 10px 22px rgba(22, 138, 126, 0.26); }
+.study-universe-secondary-button:hover,
+.study-universe-explore-button:hover { background: var(--universe-panel-soft); }
+
+.study-universe-notice {
+  align-items: flex-start;
+  background: #fff8e8;
+  border: 1px solid #f0dbac;
+  border-radius: 13px;
+  color: #755419;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.84rem;
+  gap: 0.2rem;
+  padding: 0.8rem 1rem;
+}
+.dark .study-universe-notice { background: #342a18; border-color: #665229; color: #f0d38f; }
+
+.study-universe-layout { align-items: flex-start; gap: 1rem; }
+.study-universe-main { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0.85rem; min-width: 0; }
+.study-universe-sidebar { display: flex; flex: 0 0 292px; flex-direction: column; gap: 0.8rem; min-width: 0; }
+.study-universe-stage,
+.study-universe-player-card,
+.study-universe-metrics,
+.study-universe-current-planet,
+.study-universe-achievements,
+.study-universe-graphics,
+.study-universe-catalog,
+.study-universe-objectives {
+  background: var(--universe-panel);
+  border: 1px solid var(--universe-border);
+  border-radius: 18px;
+  box-shadow: var(--universe-shadow);
+}
+.study-universe-stage { overflow: hidden; padding: 0.42rem; }
+.study-universe-scene-viewport {
+  background: #080f1f;
+  border-radius: 14px;
+  isolation: isolate;
+  min-height: 400px;
+  overflow: hidden;
+  position: relative;
+}
+.study-universe-canvas { animation: universe-scene-enter 560ms cubic-bezier(.2,.8,.2,1) both; display: block; height: 100%; min-height: 400px; touch-action: none; width: 100%; }
+@keyframes universe-scene-enter { from { opacity: 0.25; transform: scale(0.985); } to { opacity: 1; transform: scale(1); } }
+.study-universe-scene-viewport > div:first-child:has(.study-universe-canvas) { height: 100%; min-height: 400px; }
+.study-universe-scene-state {
+  align-items: center;
+  background: radial-gradient(ellipse at 50% 72%, rgba(29, 65, 81, 0.7), transparent 56%), linear-gradient(145deg, #080f1f, #121b31 58%, #172842);
+  color: #e7efff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  justify-content: center;
+  min-height: 400px;
+  padding: 2rem;
+  position: relative;
+  text-align: center;
+}
+.study-universe-scene-state strong { font-size: 1.03rem; }
+.study-universe-scene-state > span { color: #a9bbd1; font-size: 0.86rem; max-width: 32rem; }
+.study-universe-fallback-stars { background-image: radial-gradient(1px 1px at 12% 28%, #fff, transparent), radial-gradient(1px 1px at 71% 18%, #b9d9ff, transparent), radial-gradient(1px 1px at 89% 53%, #fff, transparent), radial-gradient(1px 1px at 32% 77%, #b9d9ff, transparent), radial-gradient(1.5px 1.5px at 56% 38%, #fff, transparent); inset: 0; opacity: 0.68; pointer-events: none; position: absolute; }
+.study-universe-scene-caption {
+  align-items: center;
+  background: linear-gradient(90deg, rgba(6, 13, 26, 0.83), rgba(6, 13, 26, 0.4));
+  border: 1px solid rgba(217, 232, 255, 0.13);
+  border-radius: 12px;
+  color: #fff;
+  display: flex;
+  gap: 0.8rem;
+  justify-content: space-between;
+  left: 0.9rem;
+  padding: 0.6rem 0.75rem;
+  position: absolute;
+  top: 0.9rem;
+  z-index: 2;
+}
+.study-universe-scene-caption > div { display: flex; flex-direction: column; gap: 0.12rem; }
+.study-universe-scene-overline { color: #b4c7dc; font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.study-universe-scene-caption strong { font-size: 0.92rem; }
+.study-universe-return { align-items: center; background: rgba(221, 235, 255, 0.1); border: 1px solid rgba(221, 235, 255, 0.17); border-radius: 9px; color: white; cursor: pointer; display: inline-flex; font-size: 0.72rem; gap: 0.35rem; padding: 0.45rem 0.55rem; }
+.study-universe-scene-help { background: rgba(6, 13, 26, 0.68); border: 1px solid rgba(217, 232, 255, 0.1); border-radius: 9px; bottom: 0.8rem; color: #c5d4e6; font-size: 0.69rem; left: 50%; max-width: calc(100% - 1.3rem); padding: 0.42rem 0.65rem; pointer-events: none; position: absolute; transform: translateX(-50%); white-space: nowrap; z-index: 2; }
+.study-universe-orbit-label { align-items: center; background: rgba(8, 17, 31, 0.86); border: 1px solid rgba(197, 216, 242, 0.22); border-radius: 10px; color: #edf4ff; cursor: pointer; display: flex; flex-direction: column; gap: 0.06rem; min-width: 82px; padding: 0.34rem 0.48rem; pointer-events: auto; transition: transform 160ms ease, border-color 160ms ease; }
+.study-universe-orbit-label:hover:not(:disabled), .study-universe-orbit-label.is-current { border-color: rgba(103, 226, 192, 0.75); transform: translateY(-2px); }
+.study-universe-orbit-label span { font-size: 0.69rem; font-weight: 750; }
+.study-universe-orbit-label small { color: #a9bbd1; font-size: 0.57rem; }
+.study-universe-orbit-label:disabled { color: #9aa5b4; cursor: default; opacity: 0.74; }
+.study-universe-feedback { align-items: center; animation: universe-feedback-enter 360ms cubic-bezier(.2,.8,.2,1) both; background: rgba(10, 28, 40, 0.92); border: 1px solid rgba(97, 224, 191, 0.34); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22); color: #effff8; display: flex; font-size: 0.82rem; font-weight: 700; gap: 0.5rem; left: 50%; max-width: calc(100% - 1.5rem); padding: 0.7rem 0.9rem; position: absolute; top: 5.6rem; transform: translateX(-50%); z-index: 4; }
+.study-universe-feedback.is-planet, .study-universe-feedback.is-level { border-color: rgba(255, 202, 118, 0.65); }
+@keyframes universe-feedback-enter { from { opacity: 0; translate: 0 -8px; } to { opacity: 1; translate: 0 0; } }
+
+.study-universe-planet-rail { display: flex; gap: 0.55rem; overflow-x: auto; padding: 0.1rem 0.05rem 0.35rem; scrollbar-width: thin; }
+.study-universe-planet-chip { align-items: center; background: var(--universe-panel); border: 1px solid var(--universe-border); border-radius: 12px; color: var(--universe-ink); cursor: pointer; display: inline-flex; flex: 0 0 auto; gap: 0.55rem; min-width: 126px; padding: 0.52rem 0.65rem; text-align: start; transition: border-color 160ms ease, background-color 160ms ease, opacity 160ms ease; }
+.study-universe-planet-chip:hover:not(:disabled), .study-universe-planet-chip.is-active { border-color: rgba(41, 173, 151, 0.5); }
+.study-universe-planet-chip.is-active { background: color-mix(in srgb, var(--universe-accent) 9%, var(--universe-panel)); }
+.study-universe-planet-chip:disabled { cursor: not-allowed; opacity: 0.56; }
+.study-universe-planet-dot { border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%; box-shadow: inset -4px -3px 6px rgba(0, 0, 0, 0.22), 0 1px 5px rgba(0, 0, 0, 0.12); display: inline-block; flex: 0 0 auto; height: 14px; width: 14px; }
+.study-universe-planet-chip-copy { display: flex; flex-direction: column; gap: 0.08rem; min-width: 0; }
+.study-universe-planet-chip-copy strong { font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.study-universe-planet-chip-copy small { color: var(--universe-muted); font-size: 0.62rem; }
+.study-universe-planet-chip > svg { color: var(--universe-muted); margin-inline-start: auto; }
+
+.study-universe-player-card,
+.study-universe-current-planet,
+.study-universe-achievements,
+.study-universe-graphics { padding: 0.9rem; }
+.study-universe-player-top { gap: 0.7rem; }
+.study-universe-level-orb { align-items: center; background: radial-gradient(circle at 33% 28%, #f8dc91, #e7a94e 58%, #a96a39); border: 2px solid rgba(255, 244, 205, 0.8); border-radius: 50%; box-shadow: 0 5px 16px rgba(193, 139, 58, 0.27); color: #412d22; display: inline-flex; height: 46px; justify-content: center; position: relative; width: 46px; }
+.study-universe-level-orb svg { fill: rgba(255, 251, 220, 0.54); }
+.study-universe-level-orb b { font-size: 0.77rem; position: absolute; }
+.study-universe-player-top h2 { font-size: 1rem; margin: 0; }
+.study-universe-player-top .study-universe-eyebrow { margin-bottom: 0.1rem; }
+.study-universe-xp-copy { color: var(--universe-ink); font-size: 0.72rem; justify-content: space-between; margin: 0.85rem 0 0.45rem; }
+.study-universe-xp-copy span { font-size: 0.9rem; font-weight: 800; }
+.study-universe-xp-copy small { color: var(--universe-muted); font-size: 0.64rem; }
+.study-universe-meter { background: rgba(122, 144, 168, 0.18); border-radius: 999px; height: 6px; overflow: hidden; width: 100%; }
+.study-universe-meter > span { background: linear-gradient(90deg, #45bea5, #9de3b1); border-radius: inherit; display: block; height: 100%; transition: width 420ms cubic-bezier(.2,.8,.2,1); }
+.study-universe-meter.is-xp { height: 8px; }
+.study-universe-meter.is-xp > span { background: linear-gradient(90deg, #d89d4c, #f1d783); }
+
+.study-universe-metrics { display: grid; gap: 0.45rem; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0.7rem 0.5rem; }
+.study-universe-metric { align-items: center; display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; text-align: center; }
+.study-universe-metric-icon { border-radius: 10px; height: 30px; width: 30px; }
+.study-universe-metric > div { display: flex; flex-direction: column; gap: 0.05rem; max-width: 100%; }
+.study-universe-metric strong { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.study-universe-metric small { color: var(--universe-muted); font-size: 0.59rem; line-height: 1.25; }
+.study-universe-current-planet-title { gap: 0.45rem; }
+.study-universe-current-planet-title h2 { font-size: 1.02rem; margin: 0; }
+.study-universe-current-planet > p { color: var(--universe-muted); font-size: 0.77rem; line-height: 1.55; margin: 0.48rem 0 0.8rem; }
+.study-universe-current-progress > div:first-child, .study-universe-detail-progress > div:first-child { color: var(--universe-muted); font-size: 0.68rem; justify-content: space-between; margin-bottom: 0.38rem; }
+.study-universe-current-progress b, .study-universe-detail-progress b { color: var(--universe-ink); }
+.study-universe-current-planet .study-universe-explore-button { margin-top: 0.72rem; }
+
+.study-universe-small-heading { color: var(--universe-ink); gap: 0.45rem; margin-bottom: 0.7rem; }
+.study-universe-small-heading > svg { color: var(--universe-accent-dark); flex: 0 0 auto; }
+.study-universe-small-heading h2 { flex: 1; font-size: 0.86rem; margin: 0; }
+.study-universe-small-heading > span { color: var(--universe-muted); font-size: 0.65rem; }
+.study-universe-achievement { align-items: center; border-top: 1px solid var(--universe-border); display: flex; gap: 0.48rem; padding: 0.57rem 0; }
+.study-universe-achievement:first-of-type { border-top: 0; }
+.study-universe-achievement-star { align-items: center; background: var(--universe-panel-soft); border-radius: 8px; color: var(--universe-muted); display: inline-flex; flex: 0 0 auto; height: 27px; justify-content: center; width: 27px; }
+.study-universe-achievement.is-unlocked .study-universe-achievement-star { background: #fff1c9; color: #b47b22; }
+.dark .study-universe-achievement.is-unlocked .study-universe-achievement-star { background: #493b20; color: #f0c877; }
+.study-universe-achievement > div { display: flex; flex: 1; flex-direction: column; gap: 0.09rem; min-width: 0; }
+.study-universe-achievement strong { font-size: 0.69rem; }
+.study-universe-achievement small { color: var(--universe-muted); font-size: 0.59rem; line-height: 1.35; }
+.study-universe-achievement > svg { color: var(--universe-accent-dark); flex: 0 0 auto; }
+.study-universe-preset-list { background: var(--universe-panel-soft); border: 1px solid var(--universe-border); border-radius: 10px; display: grid; gap: 0.25rem; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0.2rem; }
+.study-universe-preset-list button { background: transparent; border: 0; border-radius: 7px; color: var(--universe-muted); cursor: pointer; font-size: 0.68rem; min-height: 31px; }
+.study-universe-preset-list button.is-active { background: var(--universe-panel); box-shadow: 0 1px 5px rgba(16, 33, 56, 0.12); color: var(--universe-ink); font-weight: 750; }
+.study-universe-preset-list button:disabled { cursor: not-allowed; opacity: 0.55; }
+
+.study-universe-catalog { padding: 1rem; }
+.study-universe-section-heading { justify-content: space-between; gap: 0.8rem; margin-bottom: 0.9rem; }
+.study-universe-section-heading > div { gap: 0.65rem; }
+.study-universe-section-icon { border-radius: 11px; height: 37px; width: 37px; }
+.study-universe-section-heading h2 { font-size: 1rem; margin: 0; }
+.study-universe-section-heading p { color: var(--universe-muted); font-size: 0.72rem; margin: 0.18rem 0 0; }
+.study-universe-catalog-grid { align-items: start; display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr) minmax(215px, 0.63fr); }
+.study-universe-building-grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.study-universe-building-card { background: var(--universe-panel-soft); border: 1px solid var(--universe-border); border-radius: 12px; color: var(--universe-ink); cursor: pointer; display: flex; flex-direction: column; gap: 0.43rem; min-width: 0; padding: 0.65rem; text-align: start; transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease; }
+.study-universe-building-card:hover { border-color: rgba(41, 173, 151, 0.5); transform: translateY(-1px); }
+.study-universe-building-card.is-selected { border-color: rgba(41, 173, 151, 0.72); box-shadow: 0 0 0 2px rgba(41, 173, 151, 0.1); }
+.study-universe-building-card.is-locked { opacity: 0.67; }
+.study-universe-building-card-top { align-items: center; display: flex; justify-content: space-between; gap: 0.35rem; }
+.study-universe-building-glyph { border-radius: 9px; height: 32px; width: 32px; }
+.study-universe-building-card > strong { font-size: 0.77rem; line-height: 1.3; min-height: 2em; }
+.study-universe-building-subtitle { color: var(--universe-muted); font-size: 0.62rem; line-height: 1.35; min-height: 2.5em; }
+.study-universe-status { align-items: center; background: rgba(104, 124, 146, 0.12); border-radius: 999px; color: var(--universe-muted); display: inline-flex; font-size: 0.57rem; font-weight: 720; gap: 0.22rem; line-height: 1.4; padding: 0.24rem 0.4rem; white-space: nowrap; }
+.study-universe-status.is-available { background: rgba(49, 178, 145, 0.13); color: #15806e; }
+.dark .study-universe-status.is-available { color: #78d9be; }
+.study-universe-status.is-under-construction { background: rgba(232, 174, 77, 0.16); color: #95661f; }
+.dark .study-universe-status.is-under-construction { color: #efc56f; }
+.study-universe-status.is-completed { background: rgba(76, 183, 130, 0.16); color: #258351; }
+.dark .study-universe-status.is-completed { color: #7ee0a3; }
+.study-universe-building-detail { background: var(--universe-panel-soft); border: 1px solid var(--universe-border); border-radius: 12px; min-height: 100%; padding: 0.8rem; }
+.study-universe-detail-header { justify-content: space-between; }
+.study-universe-detail-icon { border-radius: 10px; height: 37px; width: 37px; }
+.study-universe-building-detail h3 { font-size: 0.9rem; margin: 0.6rem 0 0.28rem; }
+.study-universe-building-detail > p { color: var(--universe-muted); font-size: 0.68rem; line-height: 1.45; margin: 0; }
+.study-universe-detail-stats { display: grid; gap: 0.45rem; margin: 0.75rem 0; }
+.study-universe-detail-stats > span { align-items: center; color: var(--universe-muted); display: flex; flex-wrap: wrap; font-size: 0.65rem; gap: 0.28rem; }
+.study-universe-detail-stats svg { color: var(--universe-accent-dark); flex: 0 0 auto; }
+.study-universe-detail-stats b { color: var(--universe-ink); }
+.study-universe-detail-progress { margin-top: 0.8rem; }
+.study-universe-detail-footnote { border-top: 1px solid var(--universe-border); font-size: 0.65rem !important; margin-top: 0.8rem !important; padding-top: 0.65rem; }
+.study-universe-objectives { margin-top: 0.8rem; padding: 0.85rem; }
+.study-universe-objectives-heading { justify-content: space-between; }
+.study-universe-objectives-heading h3 { font-size: 0.82rem; margin: 0; }
+.study-universe-objectives-heading p { color: var(--universe-muted); font-size: 0.65rem; margin: 0.2rem 0 0; }
+.study-universe-objectives-heading > strong { background: var(--universe-panel-soft); border-radius: 9px; font-size: 0.72rem; padding: 0.4rem 0.56rem; }
+.study-universe-objective-list { display: grid; gap: 0.4rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0.75rem; }
+.study-universe-objective { align-items: center; background: var(--universe-panel-soft); border: 1px solid var(--universe-border); border-radius: 10px; color: var(--universe-muted); display: flex; gap: 0.4rem; min-width: 0; padding: 0.48rem; }
+.study-universe-objective > span:nth-child(2) { color: var(--universe-ink); flex: 1; font-size: 0.64rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.study-universe-objective small { font-size: 0.57rem; white-space: nowrap; }
+.study-universe-objective.is-complete { border-color: rgba(43, 174, 123, 0.24); color: #27996c; }
+.study-universe-objective-dot { background: var(--universe-accent); border-radius: 50%; height: 7px; width: 7px; }
+.study-universe-complete-note { align-items: center; color: #a17728; display: flex; font-size: 0.75rem; gap: 0.4rem; margin: 0.75rem 0 0; }
+
+.study-universe[dir="rtl"] .study-universe-orbit-label,
+.study-universe[dir="rtl"] .study-universe-scene-caption,
+.study-universe[dir="rtl"] .study-universe-return { direction: rtl; }
+
+@media (max-width: 1120px) {
+  .study-universe-layout { flex-direction: column; }
+  .study-universe-main, .study-universe-sidebar { width: 100%; }
+  .study-universe-sidebar { display: grid; flex: 1 1 auto; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .study-universe-metrics { min-height: 100%; }
+  .study-universe-current-planet { grid-column: 1 / -1; }
+  .study-universe-achievements, .study-universe-graphics { align-self: start; }
+}
+
+@media (max-width: 680px) {
+  .study-universe { gap: 0.8rem; padding: 0.65rem; }
+  .study-universe-header { align-items: flex-start; }
+  .study-universe-heading { align-items: flex-start; gap: 0.62rem; }
+  .study-universe-heading-icon { height: 39px; width: 39px; }
+  .study-universe-heading h1 { font-size: 1.25rem; }
+  .study-universe-heading p:last-child { font-size: 0.72rem; line-height: 1.4; }
+  .study-universe-focus-button { font-size: 0; gap: 0; height: 40px; min-height: 40px; padding: 0; width: 40px; }
+  .study-universe-focus-button svg { height: 18px; width: 18px; }
+  .study-universe-scene-viewport, .study-universe-canvas, .study-universe-scene-state { min-height: 340px; }
+  .study-universe-scene-viewport > div:first-child:has(.study-universe-canvas) { min-height: 340px; }
+  .study-universe-scene-caption { left: 0.55rem; max-width: calc(100% - 1.1rem); top: 0.55rem; }
+  .study-universe-scene-help { bottom: 0.55rem; font-size: 0.59rem; max-width: calc(100% - 0.75rem); overflow: hidden; text-overflow: ellipsis; }
+  .study-universe-sidebar { gap: 0.55rem; grid-template-columns: 1fr; }
+  .study-universe-player-card { grid-row: 1; }
+  .study-universe-metrics { grid-row: 2; }
+  .study-universe-current-planet { grid-column: auto; grid-row: 3; }
+  .study-universe-achievements { grid-row: 4; }
+  .study-universe-graphics { grid-row: 5; }
+  .study-universe-section-heading { align-items: flex-start; }
+  .study-universe-section-heading > .study-universe-secondary-button { font-size: 0; gap: 0; min-height: 36px; padding: 0; width: 36px; }
+  .study-universe-section-heading > .study-universe-secondary-button svg { height: 16px; width: 16px; }
+  .study-universe-catalog { padding: 0.75rem; }
+  .study-universe-catalog-grid { grid-template-columns: 1fr; }
+  .study-universe-building-detail { min-height: unset; }
+  .study-universe-objective-list { grid-template-columns: 1fr; }
+  .study-universe-objective { min-height: 38px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .study-universe *, .study-universe *::before, .study-universe *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+}

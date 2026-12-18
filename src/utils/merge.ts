@@ -1,4 +1,6 @@
 import { FullAppData, TaskItem, TimeBlock } from '../types';
+import { mergeStudyUniverseStates } from '../features/study-universe/progression';
+import { mergeSanctuaryStates } from '../features/study-universe/sanctuaryProgression';
 
 /**
  * Item-level "last touched" timestamp.
@@ -30,7 +32,12 @@ export function mergeAppData<T extends FullAppData>(primary: T, secondary: T): T
   if (secondary === primary) return primary;
   const secondaryTime = new Date(secondary?.updatedAt || 0).getTime();
   const primaryTime = new Date(primary?.updatedAt || 0).getTime();
-  if (secondaryTime <= primaryTime) return primary; // not newer → nothing to do
+  const studyUniverse = mergeStudyUniverseStates(primary.studyUniverse, secondary.studyUniverse);
+  const sanctuary = mergeSanctuaryStates(primary.sanctuary, secondary.sanctuary);
+  if (secondaryTime <= primaryTime) {
+    if (studyUniverse === primary.studyUniverse && sanctuary === primary.sanctuary) return primary;
+    return { ...primary, studyUniverse, sanctuary };
+  }
 
   const tasks = mergeItems<TaskItem>(primary.tasks, secondary.tasks);
   const timeBlocks = mergeItems<TimeBlock>(primary.timeBlocks, secondary.timeBlocks);
@@ -38,7 +45,12 @@ export function mergeAppData<T extends FullAppData>(primary: T, secondary: T): T
   // Content short-circuit: if item collections are unchanged, do NOT adopt the
   // newer stamp — otherwise identical echo writes (cloud or cross-tab) would
   // keep producing "newer" no-op states and feed a save→echo→save loop.
-  if (tasks === (primary.tasks || []) && timeBlocks === (primary.timeBlocks || [])) {
+  if (
+    tasks === (primary.tasks || []) &&
+    timeBlocks === (primary.timeBlocks || []) &&
+    studyUniverse === primary.studyUniverse &&
+    sanctuary === primary.sanctuary
+  ) {
     return primary;
   }
 
@@ -49,6 +61,8 @@ export function mergeAppData<T extends FullAppData>(primary: T, secondary: T): T
     updatedAt: secondary.updatedAt,
     tasks,
     timeBlocks,
+    studyUniverse,
+    sanctuary,
   };
 }
 

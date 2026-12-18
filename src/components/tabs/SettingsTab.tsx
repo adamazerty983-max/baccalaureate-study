@@ -45,6 +45,7 @@ import { AppLanguage, AppSettings, FontSizeOption, FullAppData } from '../../typ
 import { BAC_SUBJECTS, BAC_TRACK_PRESETS, BacTrackPreset, getSubjectCoefficient, INITIAL_NOTIFICATIONS_PREFERENCES } from '../../utils/constants';
 import { exportAppDataToFile } from '../../utils/storage';
 import { chimePlayer } from '../../utils/audio';
+import { worldAmbientAudio } from '../../features/study-universe/ambientAudio';
 import { getT } from '../../utils/i18n';
 import HoldButton from '../kokonutui/hold-button';
 import { DatabaseSyncState, logoutUser } from '../../services/firestoreService';
@@ -892,6 +893,88 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             </button>
           </div>
         )}
+
+        {/* World Ambient Soundscape (Living 3D Space Colony Background Audio) */}
+        <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
+                <span>
+                  {isAr
+                    ? 'أصوات العالم الحي في الخلفية (3D)'
+                    : language === 'fr'
+                      ? 'Ambiance sonore du monde 3D'
+                      : 'Living 3D World Ambience'}
+                </span>
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                {isAr
+                  ? 'صوت فضائي هادئ ونغمات خفيفة تتفاعل مع تطور مستعمرتك أثناء المذاكرة.'
+                  : language === 'fr'
+                    ? 'Paysage sonore spatial doux et évolutif pendant vos sessions.'
+                    : 'Soft cosmic pad, breeze, and gentle chimes scaled to your colony.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const nextEnabled = !(settings.worldAmbientEnabled ?? true);
+                onUpdateSettings({ worldAmbientEnabled: nextEnabled });
+                worldAmbientAudio.setConfig({ enabled: nextEnabled });
+                if (nextEnabled) {
+                  worldAmbientAudio.playPreview();
+                } else {
+                  worldAmbientAudio.stop();
+                }
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+                (settings.worldAmbientEnabled ?? true)
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
+              }`}
+            >
+              {(settings.worldAmbientEnabled ?? true)
+                ? (isAr ? 'مفعل ✓' : 'Activé ✓')
+                : (isAr ? 'معطل' : 'Désactivé')}
+            </button>
+          </div>
+
+          {(settings.worldAmbientEnabled ?? true) && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+              <div className="flex items-center gap-4 flex-1 max-w-sm">
+                <span className="text-xs text-slate-500">
+                  {isAr ? 'مستوى صوت الخلفية' : language === 'fr' ? 'Volume ambiance' : 'Ambience'}
+                </span>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={settings.worldAmbientVolume ?? 0.35}
+                  onChange={(e) => {
+                    const vol = parseFloat(e.target.value);
+                    onUpdateSettings({ worldAmbientVolume: vol });
+                    worldAmbientAudio.setConfig({ volume: vol });
+                  }}
+                  className="flex-1 accent-indigo-500 cursor-pointer"
+                />
+                <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300 w-10 text-right">
+                  {Math.round((settings.worldAmbientVolume ?? 0.35) * 100)}%
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => worldAmbientAudio.playPreview()}
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>{isAr ? 'معاينة صوت العالم' : language === 'fr' ? 'Tester l’ambiance' : 'Preview ambience'}</span>
+              </button>
+            </div>
+          )}
+        </div>
       </section>
 
       {/* 6. Notifications & Smart Reminders Section */}

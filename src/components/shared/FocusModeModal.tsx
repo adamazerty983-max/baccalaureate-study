@@ -1,9 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, X, CheckCircle, Flame, Sparkles, Minimize2, Maximize2, Clock, Calendar, AlertCircle, RotateCcw } from 'lucide-react';
+import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from 'react';
+import { Play, Pause, X, CheckCircle, Flame, Sparkles, Minimize2, Maximize2, Clock, Calendar, AlertCircle, RotateCcw, Building2 } from 'lucide-react';
 import { AppLanguage, TimeBlock } from '../../types';
+import type { BuildingModelKind, FocusSessionCommit, StudyUniverseState } from '../../features/study-universe/types';
 import { BAC_SUBJECTS } from '../../utils/constants';
 import { chimePlayer } from '../../utils/audio';
 import { getT } from '../../utils/i18n';
+import { BUILDING_BLUEPRINTS, PLANETS, getPlanetBuildings, localize, makeBuildingId } from '../../features/study-universe/catalog';
+import { getPlanetAssetPalette } from '../../features/study-universe/assets/palette';
+import { getBuildingRemainingSeconds, getBuildingStatus } from '../../features/study-universe/progression';
+import { universeText } from '../../features/study-universe/strings';
 import {
   getBlockTimestamps,
   isBlockActiveNow,
@@ -14,21 +19,33 @@ import {
   saveBlockPauseState,
   loadBlockPauseState,
   clearBlockPauseState,
+  saveFocusConstructionSelection,
+  loadFocusConstructionSelection,
+  clearFocusConstructionSelection,
+  FocusConstructionSelection,
   StoredFocusSession,
   FocusPauseState,
 } from '../../utils/focusSession';
+
+const FocusConstructionPreview = lazy(() =>
+  import('../../features/study-universe/assets/models/StudyUniverseAssets').then((module) => ({
+    default: module.FocusConstructionPreview,
+  }))
+);
 
 interface FocusModeModalProps {
   isOpen: boolean;
   isMinimized: boolean;
   activeBlock: TimeBlock | null;
   language: AppLanguage;
+  studyUniverse?: StudyUniverseState;
   onClose: () => void;
   onToggleMinimize: () => void;
   onCompleteBlock: (id: string) => void;
   onLogCustomSession?: (subject: string, minutes: number, title?: string) => void;
   onStartCustomSession?: (block: TimeBlock) => void;
   onDiscardSession?: () => void;
+  onCommitStudySession?: (commit: FocusSessionCommit) => void;
   onNavigateToPlanning?: () => void;
 }
 
@@ -37,12 +54,14 @@ export const FocusModeModal: React.FC<FocusModeModalProps> = ({
   isMinimized,
   activeBlock,
   language,
+  studyUniverse,
   onClose,
   onToggleMinimize,
   onCompleteBlock,
   onLogCustomSession,
   onStartCustomSession,
   onDiscardSession,
+  onCommitStudySession,
   onNavigateToPlanning,
 }) => {
   const t = getT(language);
@@ -58,6 +77,8 @@ export const FocusModeModal: React.FC<FocusModeModalProps> = ({
 
   // Stored custom session from localStorage
   const [savedSession, setSavedSession] = useState<StoredFocusSession | null>(() => loadActiveFocusSession());
+  const [scheduledConstruction, setScheduledConstruction] = useState<FocusConstructionSelection | null>(null);
+  const [pendingBuildingId, setPendingBuildingId] = useState('');
 
   // Block pause state for scheduled blocks
   const [blockPause, setBlockPause] = useState<FocusPauseState | null>(() => {
@@ -162,6 +183,71 @@ export const FocusModeModal: React.FC<FocusModeModalProps> = ({
     isRunning = true;
   }
 
+  const scheduledSessionId = isScheduledActive && activeBlock
+    ? `${activeBlock.id}@${getBlockTimestamps(activeBlock, new Date(nowMs)).startMs}`
+    : undefined;
+  const focusSessionId = savedSession?.id ?? scheduledSessionId ?? (isCustomBlockProp && activeBlock ? activeBlock.id : '');
+
+  useEffect(() => {
+    if (!focusSessionId || savedSession?.studyUniverseBuildingId) {
+      setScheduledConstruction(null);
+      return;
+    }
+    setScheduledConstruction(loadFocusConstructionSelection(focusSessionId));
+  }, [focusSessionId, savedSession?.studyUniverseBuildingId]);
+
+  const buildingOptions = useMemo(() => {
+    if (!studyUniverse || studyUniverse.version !== 1 || studyUniverse.unsupportedPayload) return [];
+    return PLANETS
+      .filter((planet) => studyUniverse.unlockedPlanetIds.includes(planet.id))
+      .flatMap((planet) => getPlanetBuildings(planet.id))
+      .filter(({ id, blueprint }) =>
+        blueprint.unlockLevel <= studyUniverse.level &&
+        getBuildingStatus(studyUniverse, id) !== 'locked' &&
+        getBuildingStatus(studyUniverse, id) !== 'completed'
+      )
+      .map(({ id, planetId, blueprint }) => {
+        const planet = PLANETS.find((entry) => entry.id === planetId)!;
+        return {
+          id,
+          planetId,
+          model: blueprint.model,
+          name: localize(blueprint.name, language),
+          palette: getPlanetAssetPalette(planet),
+          durationSeconds: blueprint.durationMinutes * 60,
+          label: `${localize(planet.name, language)} · ${localize(blueprint.name, language)}`,
+          remainingSeconds: getBuildingRemainingSeconds(studyUniverse, id),
+        };
+      });
+  }, [studyUniverse, language]);
+
+  const scheduledSelectionForSession = scheduledConstruction?.sessionId === focusSessionId
+    ? scheduledConstruction
+    : null;
+  const selectedBuildingId = savedSession?.studyUniverseBuildingId || scheduledSelectionForSession?.buildingId || '';
+  const selectedAtElapsedSeconds = savedSession?.studyUniverseBuildingId
+    ? (savedSession.studyUniverseSelectionElapsedSeconds || 0)
+    : (scheduledSelectionForSession?.selectedAtElapsedSeconds || 0);
+  const selectedBuilding = buildingOptions.find((building) => building.id === selectedBuildingId);
+  const selectedBuildingProgress = selectedBuilding && studyUniverse
+    ? Math.min(1, ((studyUniverse.buildingStudySeconds[selectedBuilding.id] || 0) +
+      Math.max(0, elapsedSeconds - selectedAtElapsedSeconds)) /
+      ((60 * BUILDING_BLUEPRINTS.find((blueprint) => selectedBuilding.id.endsWith(`::${blueprint.id}`))?.durationMinutes) || 1))
+    : 0;
+  const constructionRunning = isRunning && remainingSeconds > 0;
+  const constructionComplete = Boolean(selectedBuilding && selectedBuildingProgress >= 1);
+  const constructionStateLabel = selectedBuilding
+    ? getConstructionStateLabel(language, constructionRunning, remainingSeconds <= 0, constructionComplete)
+    : '';
+  const constructionStatusText = selectedBuilding
+    ? getConstructionStatusText(
+        language,
+        selectedBuilding.name,
+        Math.floor(selectedBuildingProgress * 20) * 5,
+        constructionStateLabel,
+      )
+    : '';
+
   // Play finish sound when remainingSeconds reaches 0
   useEffect(() => {
     if (hasActiveTask && remainingSeconds <= 0 && !hasFinishedRef.current) {
@@ -195,10 +281,15 @@ export const FocusModeModal: React.FC<FocusModeModalProps> = ({
       isPaused: false,
       pausedAt: null,
       totalPausedMs: 0,
+      ...(pendingBuildingId ? {
+        studyUniverseBuildingId: pendingBuildingId,
+        studyUniverseSelectionElapsedSeconds: 0,
+      } : {}),
     };
 
     saveActiveFocusSession(newSession);
     setSavedSession(newSession);
+    setPendingBuildingId('');
 
     if (onStartCustomSession) {
       onStartCustomSession({
@@ -216,6 +307,34 @@ export const FocusModeModal: React.FC<FocusModeModalProps> = ({
     }
 
     chimePlayer.playChime('timer_tick');
+  };
+
+  const handleChooseBuilding = (buildingId: string) => {
+    if (!buildingId || selectedBuildingId || !buildingOptions.some((building) => building.id === buildingId)) return;
+    if (!hasActiveTask) {
+      setPendingBuildingId(buildingId);
+      return;
+    }
+
+    if (savedSession) {
+      const updated: StoredFocusSession = {
+        ...savedSession,
+        studyUniverseBuildingId: buildingId,
+        studyUniverseSelectionElapsedSeconds: elapsedSeconds,
+      };
+      saveActiveFocusSession(updated);
+      setSavedSession(updated);
+      return;
+    }
+
+    if (!focusSessionId) return;
+    const selection = {
+      sessionId: focusSessionId,
+      buildingId,
+      selectedAtElapsedSeconds: elapsedSeconds,
+    };
+    saveFocusConstructionSelection(selection);
+    setScheduledConstruction(selection);
   };
 
   // Handler: Pause / Resume timer toggle
@@ -270,6 +389,18 @@ export const FocusModeModal: React.FC<FocusModeModalProps> = ({
   const handleCompleteAndLog = () => {
     chimePlayer.playChime('complete');
 
+    if (focusSessionId && onCommitStudySession) {
+      onCommitStudySession({
+        sessionId: focusSessionId,
+        studySeconds: elapsedSeconds,
+        ...(selectedBuildingId ? {
+          buildingId: selectedBuildingId,
+          constructionSeconds: Math.max(0, elapsedSeconds - selectedAtElapsedSeconds),
+        } : {}),
+      });
+    }
+    if (focusSessionId) clearFocusConstructionSelection(focusSessionId);
+
     if (activeBlock && !activeBlock.id.startsWith('focus-')) {
       onCompleteBlock(activeBlock.id);
       clearBlockPauseState(activeBlock.id);
@@ -290,6 +421,7 @@ export const FocusModeModal: React.FC<FocusModeModalProps> = ({
   // Handler: Discard / Abandon active session
   const handleDiscardCurrentSession = () => {
     chimePlayer.playChime('delete');
+    if (focusSessionId) clearFocusConstructionSelection(focusSessionId);
     if (activeBlock && !activeBlock.id.startsWith('focus-')) {
       clearBlockPauseState(activeBlock.id);
       setBlockPause(null);
@@ -390,7 +522,7 @@ export const FocusModeModal: React.FC<FocusModeModalProps> = ({
       {/* Background radial glow */}
       <div className="absolute inset-0 bg-radial from-teal-900/30 via-transparent to-transparent pointer-events-none" />
 
-      <div className="relative w-full max-w-lg bg-slate-900 border border-teal-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col items-center text-center space-y-6">
+      <div className={`relative w-full ${hasActiveTask && selectedBuilding ? 'max-w-2xl' : 'max-w-lg'} max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain bg-slate-900 border border-teal-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col items-center text-center space-y-6`}>
         {/* Top Controls Bar */}
         <div className="w-full flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -492,6 +624,19 @@ export const FocusModeModal: React.FC<FocusModeModalProps> = ({
                 </div>
               </div>
 
+              <FocusBuildingPicker
+                language={language}
+                options={buildingOptions}
+                selectedBuildingId={pendingBuildingId}
+                progress={pendingBuildingId && studyUniverse
+                  ? Math.min(1, (studyUniverse.buildingStudySeconds[pendingBuildingId] || 0) /
+                    ((BUILDING_BLUEPRINTS.find((blueprint) => pendingBuildingId.endsWith(`::${blueprint.id}`))?.durationMinutes || 1) * 60))
+                  : 0}
+                totalSeconds={selectedPresetMinutes * 60}
+                constructionSeconds={0}
+                onChoose={handleChooseBuilding}
+              />
+
               <button
                 type="button"
                 onClick={handleStartFreeSession}
@@ -535,44 +680,88 @@ export const FocusModeModal: React.FC<FocusModeModalProps> = ({
               )}
             </div>
 
-            {/* Circular Countdown Progress Ring */}
-            <div className="relative w-56 h-56 flex items-center justify-center my-1">
-              <svg className="w-full h-full -rotate-90">
-                <circle
-                  cx="112"
-                  cy="112"
-                  r="98"
-                  className="stroke-slate-800"
-                  strokeWidth="8"
-                  fill="none"
-                />
-                <circle
-                  cx="112"
-                  cy="112"
-                  r="98"
-                  className={`transition-all duration-1000 ease-linear shadow-lg ${
-                    remainingSeconds <= 0 ? 'stroke-emerald-400' : isRunning ? 'stroke-teal-400' : 'stroke-amber-400'
-                  }`}
-                  strokeWidth="8"
-                  fill="none"
-                  strokeDasharray={2 * Math.PI * 98}
-                  strokeDashoffset={2 * Math.PI * 98 * (1 - progress)}
-                  strokeLinecap="round"
-                />
-              </svg>
+            <FocusBuildingPicker
+              language={language}
+              options={buildingOptions}
+              selectedBuildingId={selectedBuildingId}
+              locked={Boolean(selectedBuildingId)}
+              progress={selectedBuildingProgress}
+              totalSeconds={selectedBuilding
+                ? (BUILDING_BLUEPRINTS.find((blueprint) => selectedBuilding.id.endsWith(`::${blueprint.id}`))?.durationMinutes || 0) * 60
+                : 0}
+              constructionSeconds={selectedBuildingId ? Math.max(0, elapsedSeconds - selectedAtElapsedSeconds) : 0}
+              onChoose={handleChooseBuilding}
+            />
 
-              <div className="absolute flex flex-col items-center">
-                <span className="text-5xl font-black font-['Outfit'] tracking-tight font-mono text-white">
-                  {timeFormatted}
-                </span>
-                <span className="text-xs font-bold text-teal-400/80 uppercase mt-1">
-                  {remainingSeconds <= 0
-                    ? (isAr ? 'انتهت الجلسة 🎉' : 'Session terminée 🎉')
-                    : isRunning
-                    ? t('fm_remaining')
-                    : (isAr ? 'موقفة مؤقتاً' : 'En pause')}
-                </span>
+            <div className={selectedBuilding
+              ? 'grid w-full grid-cols-1 items-center gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
+              : 'w-full'}>
+              {/* Circular Countdown Progress Ring */}
+              <div className="relative my-1 flex h-56 w-56 items-center justify-center justify-self-center">
+                <svg className="h-full w-full -rotate-90">
+                  <circle
+                    cx="112"
+                    cy="112"
+                    r="98"
+                    className="stroke-slate-800"
+                    strokeWidth="8"
+                    fill="none"
+                  />
+                  <circle
+                    cx="112"
+                    cy="112"
+                    r="98"
+                    className={`transition-all duration-1000 ease-linear shadow-lg ${
+                      remainingSeconds <= 0 ? 'stroke-emerald-400' : isRunning ? 'stroke-teal-400' : 'stroke-amber-400'
+                    }`}
+                    strokeWidth="8"
+                    fill="none"
+                    strokeDasharray={2 * Math.PI * 98}
+                    strokeDashoffset={2 * Math.PI * 98 * (1 - progress)}
+                    strokeLinecap="round"
+                  />
+                </svg>
+
+                <div className="absolute flex flex-col items-center">
+                  <span className="text-5xl font-black font-['Outfit'] tracking-tight font-mono text-white">
+                    {timeFormatted}
+                  </span>
+                  <span className="text-xs font-bold text-teal-400/80 uppercase mt-1">
+                    {remainingSeconds <= 0
+                      ? (isAr ? 'انتهت الجلسة 🎉' : 'Session terminée 🎉')
+                      : isRunning
+                      ? t('fm_remaining')
+                      : (isAr ? 'موقفة مؤقتاً' : 'En pause')}
+                  </span>
+                </div>
               </div>
+
+              {selectedBuilding && (
+                <section
+                  dir={isAr ? 'rtl' : 'ltr'}
+                  className="w-full min-w-0 rounded-2xl border border-cyan-400/15 bg-slate-950/45 p-2.5 text-start"
+                  aria-label={`${selectedBuilding.name} ${universeText(language, 'focusBuilding')}`}
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2 px-1 text-[10px]">
+                    <strong className="truncate text-slate-100">{selectedBuilding.name}</strong>
+                    <span className="shrink-0 text-cyan-200">{constructionStateLabel}</span>
+                  </div>
+                  <Suspense fallback={<div className="grid h-[148px] place-items-center rounded-2xl border border-slate-700/60 bg-slate-900 text-[11px] text-slate-400" role="status">{universeText(language, 'loading')}</div>}>
+                    <FocusConstructionPreview
+                      kind={selectedBuilding.model}
+                      progress={selectedBuildingProgress}
+                      isRunning={constructionRunning}
+                      durationSeconds={selectedBuilding.durationSeconds}
+                      accent={selectedBuilding.palette.accent}
+                      palette={selectedBuilding.palette}
+                      height={148}
+                      accessibilityLabel={`${selectedBuilding.name} ${universeText(language, 'focusBuilding')}`}
+                      statusText={constructionStatusText}
+                      fallbackText={universeText(language, 'sceneFallback')}
+                    />
+                  </Suspense>
+                </section>
+              )}
             </div>
 
             {/* Interactive Controls */}
@@ -617,6 +806,118 @@ export const FocusModeModal: React.FC<FocusModeModalProps> = ({
           {t('fm_exit')}
         </button>
       </div>
+    </div>
+  );
+};
+
+interface FocusBuildingOption {
+  id: string;
+  planetId: string;
+  model: BuildingModelKind;
+  name: string;
+  palette: ReturnType<typeof getPlanetAssetPalette>;
+  durationSeconds: number;
+  label: string;
+  remainingSeconds: number;
+}
+
+function getConstructionStateLabel(
+  language: AppLanguage,
+  isRunning: boolean,
+  sessionFinished: boolean,
+  constructionComplete: boolean,
+): string {
+  if (language === 'ar') {
+    if (constructionComplete) return 'اكتمل البناء';
+    if (sessionFinished) return 'انتهت الجلسة';
+    return isRunning ? 'قيد البناء' : 'موقوف مؤقتًا';
+  }
+  if (language === 'fr') {
+    if (constructionComplete) return 'Bâtiment terminé';
+    if (sessionFinished) return 'Séance terminée';
+    return isRunning ? 'En construction' : 'En pause';
+  }
+  if (constructionComplete) return 'Building complete';
+  if (sessionFinished) return 'Session finished';
+  return isRunning ? 'Building' : 'Paused';
+}
+
+function getConstructionStatusText(
+  language: AppLanguage,
+  buildingName: string,
+  progressPercent: number,
+  state: string,
+): string {
+  if (language === 'ar') return `${buildingName}، ${progressPercent}٪، ${state}`;
+  if (language === 'fr') return `${buildingName} : ${progressPercent} %, ${state}`;
+  return `${buildingName}, ${progressPercent}%, ${state}`;
+}
+
+interface FocusBuildingPickerProps {
+  language: AppLanguage;
+  options: FocusBuildingOption[];
+  selectedBuildingId: string;
+  locked?: boolean;
+  progress: number;
+  totalSeconds: number;
+  constructionSeconds: number;
+  onChoose: (buildingId: string) => void;
+}
+
+const FocusBuildingPicker: React.FC<FocusBuildingPickerProps> = ({
+  language,
+  options,
+  selectedBuildingId,
+  locked = false,
+  progress,
+  totalSeconds,
+  constructionSeconds,
+  onChoose,
+}) => {
+  const isAr = language === 'ar';
+  const remainingMinutes = Math.max(0, Math.ceil((totalSeconds * (1 - progress)) / 60));
+  const remainingLabel = remainingMinutes >= 60
+    ? `${Math.floor(remainingMinutes / 60)}${isAr ? ' س ' : language === 'fr' ? ' h ' : 'h '}${remainingMinutes % 60}${isAr ? ' د' : 'm'}`
+    : `${remainingMinutes}${isAr ? ' دقيقة' : ' min'}`;
+
+  return (
+    <div dir={isAr ? 'rtl' : 'ltr'} className="w-full rounded-2xl border border-cyan-400/20 bg-slate-950/55 p-3" style={{ textAlign: isAr ? 'right' : 'left' }}>
+      <label htmlFor="focus-universe-building" className="mb-1.5 flex items-center gap-2 text-[11px] font-bold text-cyan-200">
+        <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{universeText(language, 'focusBuilding')}</span>
+      </label>
+      <select
+        id="focus-universe-building"
+        value={selectedBuildingId}
+        onChange={(event) => onChoose(event.target.value)}
+        disabled={locked}
+        className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-white outline-none transition-colors focus:border-cyan-300 disabled:cursor-not-allowed disabled:opacity-85"
+      >
+        <option value="">{universeText(language, 'noBuilding')}</option>
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label} · {Math.ceil(option.remainingSeconds / 60)} {universeText(language, 'minutes')}
+          </option>
+        ))}
+      </select>
+      {options.length === 0 && !selectedBuildingId && (
+        <p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">{universeText(language, 'noBuilding')}</p>
+      )}
+      {selectedBuildingId && (
+        <>
+          <p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">
+            {locked ? universeText(language, 'focusSelected') : universeText(language, 'focusHint')}
+          </p>
+          <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-cyan-100">
+            <span>{universeText(language, 'focusProgress')}</span>
+            <span className="font-mono font-bold">{Math.round(progress * 100)}% · {remainingLabel}</span>
+          </div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={universeText(language, 'focusProgress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+            <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-300 transition-[width] duration-500" style={{ width: `${Math.round(progress * 100)}%` }} />
+          </div>
+          <span className="sr-only">{Math.floor(constructionSeconds / 60)} {universeText(language, 'minutes')} {universeText(language, 'progress')}</span>
+        </>
+      )}
     </div>
   );
 };

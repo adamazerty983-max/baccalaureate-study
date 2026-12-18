@@ -3,6 +3,13 @@ import { getLocalDateStr, isTimeBlockOccurrenceCompleted } from './streak';
 
 export const FOCUS_SESSION_STORAGE_KEY = 'bac_focus_mode_active_session';
 export const FOCUS_PAUSE_STORAGE_PREFIX = 'bac_focus_pause_';
+const FOCUS_CONSTRUCTION_SELECTIONS_KEY = 'bac_focus_construction_selections_v1';
+
+export interface FocusConstructionSelection {
+  sessionId: string;
+  buildingId: string;
+  selectedAtElapsedSeconds: number;
+}
 
 export interface StoredFocusSession {
   id: string;
@@ -15,6 +22,10 @@ export interface StoredFocusSession {
   isPaused: boolean;
   pausedAt?: number | null; // Unix epoch ms when paused
   totalPausedMs: number; // Accumulated paused milliseconds
+  /** Optional Study Universe target; absent in old Focus sessions. */
+  studyUniverseBuildingId?: string;
+  /** Focus elapsed value when the target was chosen, excluding prior study time. */
+  studyUniverseSelectionElapsedSeconds?: number;
 }
 
 export interface FocusPauseState {
@@ -276,5 +287,50 @@ export function clearBlockPauseState(blockId: string): void {
     localStorage.removeItem(`${FOCUS_PAUSE_STORAGE_PREFIX}${blockId}`);
   } catch {
     // ignore
+  }
+}
+
+export function saveFocusConstructionSelection(selection: FocusConstructionSelection): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const stored = loadFocusConstructionSelections();
+    localStorage.setItem(FOCUS_CONSTRUCTION_SELECTIONS_KEY, JSON.stringify({
+      ...stored,
+      [selection.sessionId]: selection,
+    }));
+  } catch (err) {
+    console.warn('Failed to save Focus construction selection:', err);
+  }
+}
+
+export function loadFocusConstructionSelection(sessionId: string): FocusConstructionSelection | null {
+  const selections = loadFocusConstructionSelections();
+  const value = selections[sessionId];
+  if (!value || value.sessionId !== sessionId || !value.buildingId) return null;
+  return value;
+}
+
+export function clearFocusConstructionSelection(sessionId: string): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const stored = loadFocusConstructionSelections();
+    if (!stored[sessionId]) return;
+    delete stored[sessionId];
+    localStorage.setItem(FOCUS_CONSTRUCTION_SELECTIONS_KEY, JSON.stringify(stored));
+  } catch (err) {
+    console.warn('Failed to clear Focus construction selection:', err);
+  }
+}
+
+function loadFocusConstructionSelections(): Record<string, FocusConstructionSelection> {
+  if (typeof localStorage === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(FOCUS_CONSTRUCTION_SELECTIONS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, FocusConstructionSelection>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed;
+  } catch {
+    return {};
   }
 }

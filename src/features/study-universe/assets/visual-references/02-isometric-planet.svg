@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#111b2d"/><stop offset="1" stop-color="#090f1c"/></linearGradient>
+ <linearGradient id="land" x2=".8" y2="1"><stop stop-color="#7bb2a1"/><stop offset="1" stop-color="#3a706d"/></linearGradient>
+ <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#294d60"/><stop offset="1" stop-color="#142b3d"/></linearGradient>
+ <filter id="shadow"><feGaussianBlur stdDeviation="24"/></filter>
+</defs>
+<rect width="1600" height="1000" fill="url(#bg)"/>
+<g fill="#d7e6ff" opacity=".55"><circle cx="125" cy="113" r="2"/><circle cx="1454" cy="149" r="1.6"/><circle cx="1348" cy="835" r="1.7"/><circle cx="269" cy="847" r="1.5"/><circle cx="1076" cy="97" r="1.4"/></g>
+<text x="94" y="99" font-family="Segoe UI,Arial,sans-serif" font-size="17" letter-spacing="4" fill="#9bb3d5">STUDY UNIVERSE / REFERENCE 02</text>
+<text x="94" y="158" font-family="Segoe UI,Arial,sans-serif" font-size="42" fill="#eff4ff" font-weight="650">A small world, seen as a clear diorama</text>
+<text x="96" y="195" font-family="Segoe UI,Arial,sans-serif" font-size="18" fill="#a9bad4">Stable isometric camera · faceted terrain · distinct, tappable building plots</text>
+<ellipse cx="795" cy="746" rx="476" ry="111" fill="#050a12" opacity=".75" filter="url(#shadow)"/>
+<path d="M359 486 786 276 1215 482 793 704Z" fill="url(#land)" stroke="#a5dfc6" stroke-width="4"/>
+<path d="M359 486v98l434 230v-110Z" fill="url(#edge)"/>
+<path d="M793 704v110l422-223v-109Z" fill="#19364a"/>
+<path d="M470 486 686 378l122 60-214 113Z" fill="#9bc3a0" opacity=".4"/>
+<path d="M850 404 1083 517l-74 44-231-116Z" fill="#8a9d87" opacity=".3"/>
+<path d="M597 582q196-146 413-43" fill="none" stroke="#d8d2a1" stroke-width="17" opacity=".68"/>
+<path d="M595 583q194-144 412-42" fill="none" stroke="#718171" stroke-width="4" stroke-dasharray="3 11" opacity=".9"/>
+<g fill="#a5dfc6" stroke="#e0fff0" stroke-width="3">
+ <path d="m508 498 68-35 68 34-68 36Z"/><path d="m646 433 55-28 55 28-55 28Z"/>
+ <path d="m812 409 67-34 67 34-67 34Z"/><path d="m1028 503 64-32 64 32-64 33Z"/>
+ <path d="m1004 617 53-27 53 27-53 27Z"/><path d="m810 631 60-30 60 30-60 30Z"/>
+ <path d="m632 622 51-26 51 26-51 26Z"/><path d="m420 575 57-29 57 29-57 29Z"/>
+</g>
+<g fill="#43685e" stroke="#bcebd8" stroke-width="3">
+ <path d="m520 494 57-29 58 29v15l-57 30-58-31Z"/><path d="m658 430 44-22 44 22v15l-44 23-44-23Z"/>
+ <path d="m824 406 55-28 55 28v15l-55 28-55-28Z"/><path d="m1040 500 52-26 52 26v15l-52 27-52-27Z"/>
+ <path d="m1016 614 41-21 41 21v15l-41 21-41-21Z"/><path d="m822 628 48-24 48 24v15l-48 24-48-24Z"/>
+ <path d="m644 619 40-20 40 20v15l-40 20-40-20Z"/><path d="m432 572 45-23 45 23v15l-45 23-45-23Z"/>
+</g>
+<g fill="#5b8c7b" opacity=".95">
+ <path d="M449 445 465 402 480 440l-12 24Z"/><path d="M1137 456 1153 408 1170 448l-15 24Z"/><path d="M744 330 759 292 776 329l-15 17Z"/>
+ <path d="M690 705 704 664 721 702l-13 16Z"/><path d="M1113 666 1127 627 1144 664l-14 16Z"/>
+</g>
+<g font-family="Segoe UI,Arial,sans-serif">
+ <rect x="92" y="765" width="334" height="108" rx="19" fill="#18253a" stroke="#8ba5c4" stroke-opacity=".35"/>
+ <text x="119" y="805" fill="#dce9ff" font-size="18" font-weight="600">Build plots</text>
+ <text x="119" y="838" fill="#9fb2ce" font-size="15">A plot stays visible before construction.</text>
+ <rect x="1174" y="765" width="334" height="108" rx="19" fill="#18253a" stroke="#8ba5c4" stroke-opacity=".35"/>
+ <text x="1200" y="805" fill="#dce9ff" font-size="18" font-weight="600">World palette</text>
+ <text x="1200" y="838" fill="#9fb2ce" font-size="15">Tint terrain per planet, keep forms shared.</text>
+</g>
+</svg>

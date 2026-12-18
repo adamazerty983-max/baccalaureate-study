@@ -1,4 +1,5 @@
 import { AppLanguage, TimeBlock, WeeklyReviewData } from '../types';
+import type { SanctuaryStudySession } from '../features/study-universe/sanctuaryTypes';
 
 export type ZoomLevel = 'days' | 'weeks' | 'months';
 
@@ -102,8 +103,12 @@ export function formatDurationLocalized(hours: number, language: AppLanguage): s
  * - FocusModeModal sessions logged through `onLogCustomSession` are standard TimeBlocks with `dateKey: today`
  *   and `type: 'study'`, so they are included naturally with NO double counting.
  */
-export function buildDailyStudyHoursMap(timeBlocks: TimeBlock[] = []): Record<string, number> {
+export function buildDailyStudyHoursMap(
+  timeBlocks: TimeBlock[] = [],
+  sanctuarySessions: SanctuaryStudySession[] = []
+): Record<string, number> {
   const map: Record<string, number> = {};
+  const completedBlockOccurrenceKeys = new Set<string>();
 
   timeBlocks.forEach((block) => {
     // Exclude non-study items
@@ -119,6 +124,7 @@ export function buildDailyStudyHoursMap(timeBlocks: TimeBlock[] = []): Record<st
       block.completedOccurrences.forEach((occurrence) => {
         if (occurrence.dateKey) {
           map[occurrence.dateKey] = (map[occurrence.dateKey] || 0) + durationHours;
+          completedBlockOccurrenceKeys.add(`${block.id}::${occurrence.dateKey}`);
         }
       });
       return;
@@ -142,8 +148,19 @@ export function buildDailyStudyHoursMap(timeBlocks: TimeBlock[] = []): Record<st
 
       if (targetDateKey) {
         map[targetDateKey] = (map[targetDateKey] || 0) + durationHours;
+        completedBlockOccurrenceKeys.add(`${block.id}::${targetDateKey}`);
       }
     }
+  });
+
+  // Include standalone Sanctuary sessions that are not already represented by a completed TimeBlock
+  sanctuarySessions.forEach((session) => {
+    if (!session.dateKey || session.studySeconds <= 0) return;
+    if (session.timeBlockId) {
+      const occKey = `${session.timeBlockId}::${session.occurrenceDateKey || session.dateKey}`;
+      if (completedBlockOccurrenceKeys.has(occKey)) return;
+    }
+    map[session.dateKey] = (map[session.dateKey] || 0) + session.studySeconds / 3600;
   });
 
   return map;
@@ -512,6 +529,7 @@ export function selectStudyHoursChartData(
     baccalaureateDate?: string;
     now?: Date;
     language?: AppLanguage;
+    sanctuarySessions?: SanctuaryStudySession[];
   } = {}
 ): StudyHoursChartData {
   const {
@@ -521,9 +539,10 @@ export function selectStudyHoursChartData(
     baccalaureateDate,
     now = new Date(),
     language = 'fr',
+    sanctuarySessions = [],
   } = options;
 
-  const dailyMap = buildDailyStudyHoursMap(timeBlocks);
+  const dailyMap = buildDailyStudyHoursMap(timeBlocks, sanctuarySessions);
 
   let points: ChartDataPoint[] = [];
   let periodLabel = '';

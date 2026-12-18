@@ -218,6 +218,7 @@ export type MainTabType =
   | 'homework'
   | 'notes'
   | 'timeblocking'
+  | 'studyuniverse'
   | 'revision'
   | 'average'
   | 'goals'
@@ -300,6 +301,8 @@ export interface AppSettings {
   lastSyncedAt: string | null;
   chimeSoundEnabled: boolean;
   soundVolume: number; // 0 to 1
+  worldAmbientEnabled?: boolean;
+  worldAmbientVolume?: number; // 0 to 1
   autoSave: boolean;
   favorites: string[];
   customCoefficients?: Record<string, number>;
@@ -322,5 +325,9 @@ export interface FullAppData {
   habitLogs?: Record<string, Record<string, boolean>>; // dateKey -> habitId -> boolean
   weeklyReviews: Record<string, WeeklyReviewData>; // weekMondayKey -> WeeklyReviewData
   monthlyReviews?: Record<string, MonthlyReviewData>; // monthKey (YYYY-MM) -> MonthlyReviewData
+  /** Optional versioned game state; older backups migrate without this field. */
+  studyUniverse?: import('../features/study-universe/types').StudyUniverseState;
+  /** Optional Cozy Voxel Sanctuaries progression state; older backups migrate safely. */
+  sanctuary?: import('../features/study-universe/sanctuaryTypes').SanctuaryState;
   updatedAt: string;
 }

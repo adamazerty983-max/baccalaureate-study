@@ -23,6 +23,7 @@ import {
   LogOut,
   Cloud,
   Puzzle,
+  Orbit,
 } from 'lucide-react';
 import { AppLanguage, AppSettings, MainTabType } from '../../types';
 import { getT } from '../../utils/i18n';
@@ -47,6 +48,7 @@ export const ALL_NAV_TABS: TabItemDef[] = [
   { id: 'homework', labelKey: 'nav_homework', icon: BookOpen },
   { id: 'notes', labelKey: 'nav_notes', icon: FileText },
   { id: 'timeblocking', labelKey: 'nav_planner', icon: CalendarClock, isSpecial: true },
+  { id: 'studyuniverse', labelKey: 'nav_study_universe', icon: Orbit },
   { id: 'revision', labelKey: 'nav_revision', icon: Brain },
   { id: 'average', labelKey: 'nav_average', icon: Calculator },
   { id: 'goals', labelKey: 'nav_goals', icon: Target },

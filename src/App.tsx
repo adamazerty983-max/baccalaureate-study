@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
+import React, { Component, useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
+import type { ErrorInfo, ReactNode } from 'react';
 import { Sidebar, MainTabType, ALL_NAV_TABS } from './components/shared/Sidebar';
 import { TopHeader } from './components/shared/TopHeader';
 import { Dashboard } from './components/Dashboard';
@@ -11,6 +12,11 @@ const QuizzesTab = lazy(() => tabLoaders.quizzes().then((m: any) => ({ default: 
 const HomeworkTab = lazy(() => tabLoaders.homework().then((m: any) => ({ default: m.HomeworkTab })));
 const LectureNotesTab = lazy(() => tabLoaders.notes().then((m: any) => ({ default: m.LectureNotesTab })));
 const TimeBlockingTab = lazy(() => tabLoaders.timeblocking().then((m: any) => ({ default: m.TimeBlockingTab })));
+const StudyUniverseTab = lazy<typeof import('./features/study-universe/StudyUniverseTab').StudyUniverseTab>(
+  () => tabLoaders.studyuniverse().then((module) => ({
+    default: (module as typeof import('./features/study-universe/StudyUniverseTab')).StudyUniverseTab,
+  }))
+);
 const RevisionTab = lazy(() => tabLoaders.revision().then((m: any) => ({ default: m.RevisionTab })));
 const AverageTab = lazy(() => tabLoaders.average().then((m: any) => ({ default: m.AverageTab })));
 const GoalsTab = lazy(() => tabLoaders.goals().then((m: any) => ({ default: m.GoalsTab })));
@@ -38,6 +44,47 @@ const NotificationCenterModal = lazy(() =>
 const CommandPaletteModal = lazy(() =>
   import('./components/shared/CommandPaletteModal').then((m) => ({ default: m.CommandPaletteModal }))
 );
+
+class TabErrorBoundary extends Component<
+  { children: ReactNode; onRetry?: () => void },
+  { hasError: boolean; message: string }
+> {
+  state = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Unexpected error' };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[TabErrorBoundary]', error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-8 text-center space-y-3">
+          <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+            تعذر تحميل هذا التبويب
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+            {this.state.message}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              this.setState({ hasError: false, message: '' });
+              this.props.onRetry?.();
+            }}
+            className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 import { findActiveTimeBlock, loadActiveFocusSession, saveActiveFocusSession, clearActiveFocusSession } from './utils/focusSession';
 import { LoadingScreen } from './components/shared/LoadingScreen';
@@ -77,12 +124,30 @@ import {
 import { mergeAppData, stampNow } from './utils/merge';
 import { chimePlayer } from './utils/audio';
 import { getT } from './utils/i18n';
-import { getLocalDateStr, isTimeBlockOccurrenceCompleted } from './utils/streak';
+import { calculateDailyStreak, getLocalDateStr, isTimeBlockOccurrenceCompleted } from './utils/streak';
+import {
+  createInitialStudyUniverseState,
+  migrateStudyUniverseState,
+  recordFocusSession,
+} from './features/study-universe/progression';
+import {
+  createInitialSanctuaryState,
+  migrateSanctuaryState,
+  recordSanctuarySession,
+  syncCompletedTimeBlocksToBank,
+} from './features/study-universe/sanctuaryProgression';
+import type {
+  SanctuarySessionCommit,
+  SanctuaryState,
+  WorldFocusLaunchPayload,
+} from './features/study-universe/sanctuaryTypes';
+import type { FocusSessionCommit, StudyUniverseState } from './features/study-universe/types';
 
 export default function App() {
   const [appData, setAppData] = useState<FullAppData>(() => loadStoredAppData());
   const [activeTab, setActiveTab] = useState<MainTabType>('dashboard');
   const [visitedTabs, setVisitedTabs] = useState<Set<MainTabType>>(() => new Set<MainTabType>(['dashboard']));
+  const [pendingWorldLaunch, setPendingWorldLaunch] = useState<WorldFocusLaunchPayload | null>(null);
 
   useEffect(() => {
     setVisitedTabs((prev) => {
@@ -991,8 +1056,139 @@ export default function App() {
 
   // Full Data Import & Reset Handlers
   const handleImportData = (importedData: FullAppData) => {
-    setAppData(importedData);
+    setAppData((previous) => ({
+      ...importedData,
+      // A backup created before Study Universe existed has no feature field.
+      // Keep the local universe in that case instead of erasing its progress.
+      studyUniverse: migrateStudyUniverseState(importedData.studyUniverse ?? previous.studyUniverse),
+      sanctuary: migrateSanctuaryState(importedData.sanctuary ?? previous.sanctuary),
+    }));
   };
+
+  const handleStudyUniverseChange = (studyUniverse: StudyUniverseState) => {
+    setAppData((previous) => {
+      if (previous.studyUniverse === studyUniverse) return previous;
+      return { ...previous, studyUniverse, updatedAt: studyUniverse.updatedAt };
+    });
+  };
+
+  const handleStudyUniverseFocusCommit = (commit: FocusSessionCommit) => {
+    setAppData((previous) => {
+      const current = migrateStudyUniverseState(previous.studyUniverse);
+      const next = recordFocusSession(current, commit);
+      if (next === current) return previous;
+      return { ...previous, studyUniverse: next, updatedAt: next.updatedAt };
+    });
+  };
+
+  const handleSanctuaryChange = (sanctuary: SanctuaryState) => {
+    setAppData((previous) => {
+      if (previous.sanctuary === sanctuary) return previous;
+      return { ...previous, sanctuary, updatedAt: sanctuary.updatedAt };
+    });
+  };
+
+  const handleSanctuarySessionCommit = (commit: SanctuarySessionCommit) => {
+    setAppData((previous) => {
+      const nowDate = new Date();
+      const nowIso = nowDate.toISOString();
+      const today = commit.dateKey || getLocalDateStr(nowDate);
+      const currentSanctuary = migrateSanctuaryState(previous.sanctuary);
+
+      let nextTimeBlocks = previous.timeBlocks;
+      let linkedBlockId = commit.timeBlockId;
+      let linkedDateKey = commit.occurrenceDateKey || today;
+
+      if (linkedBlockId) {
+        nextTimeBlocks = previous.timeBlocks.map((b) => {
+          if (b.id !== linkedBlockId) return b;
+          const scheduledDateKey = b.dateKey || linkedDateKey;
+          const completedDateKey = scheduledDateKey > today ? today : scheduledDateKey;
+          linkedDateKey = completedDateKey;
+          const existingOccurrences = b.completedOccurrences || (b.isCompleted
+            ? [{
+                dateKey: b.dateKey || (b.completedAt ? getLocalDateStr(new Date(b.completedAt)) : today),
+                completedAt: b.completedAt || nowIso,
+              }]
+            : []);
+          const completedOccurrences = [
+            ...existingOccurrences.filter((occ) => occ.dateKey !== completedDateKey),
+            { dateKey: completedDateKey, completedAt: nowIso },
+          ];
+          return stampNow(
+            {
+              ...b,
+              isCompleted: true,
+              completedAt: nowIso,
+              completedOccurrences,
+            },
+            nowIso
+          );
+        });
+      } else {
+        const mins = Math.max(1, Math.round(commit.studySeconds / 60));
+        const endHours = nowDate.getHours();
+        const endMinutes = nowDate.getMinutes();
+        const startTotalMins = Math.max(0, endHours * 60 + endMinutes - mins);
+        const startH = Math.floor(startTotalMins / 60);
+        const startM = startTotalMins % 60;
+        const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+        linkedBlockId = `sanctuary-block-${commit.sessionId}`;
+        linkedDateKey = today;
+
+        const newBlock: TimeBlock = stampNow<TimeBlock>(
+          {
+            id: linkedBlockId,
+            title: commit.title || commit.subject,
+            subject: commit.subject,
+            type: 'study',
+            startTime: `${pad(startH)}:${pad(startM)}`,
+            endTime: `${pad(endHours)}:${pad(endMinutes)}`,
+            dayOfWeek: nowDate.getDay(),
+            dateKey: today,
+            isCompleted: true,
+            completedAt: nowIso,
+            completedOccurrences: [{ dateKey: today, completedAt: nowIso }],
+            createdAt: nowIso,
+          },
+          nowIso
+        );
+        nextTimeBlocks = [...previous.timeBlocks, newBlock];
+      }
+
+      const nextSanctuary = recordSanctuarySession(
+        currentSanctuary,
+        {
+          ...commit,
+          timeBlockId: linkedBlockId,
+          occurrenceDateKey: linkedDateKey,
+          dateKey: linkedDateKey,
+        },
+        nowIso
+      );
+
+      return {
+        ...previous,
+        timeBlocks: nextTimeBlocks,
+        sanctuary: nextSanctuary,
+        updatedAt: nowIso,
+      };
+    });
+  };
+
+  const handleLaunchBlockInWorld = (payload: WorldFocusLaunchPayload) => {
+    setPendingWorldLaunch(payload);
+    handleNavigateTab('studyuniverse');
+  };
+
+  const syncedSanctuary = useMemo(() => {
+    const base = appData.sanctuary || createInitialSanctuaryState();
+    return syncCompletedTimeBlocksToBank(base, appData.timeBlocks || []);
+  }, [appData.sanctuary, appData.timeBlocks]);
+
+  const currentStreak = useMemo(() => {
+    return calculateDailyStreak(appData.tasks || [], [], appData.timeBlocks || []).currentStreak;
+  }, [appData.tasks, appData.timeBlocks]);
 
   const handleResetData = () => {
     const initial = getInitialAppData();
@@ -1304,8 +1500,45 @@ export default function App() {
                   onUpdateTimeBlock={handleUpdateTimeBlock}
                   onDeleteTimeBlock={handleDeleteTimeBlock}
                   onToggleComplete={handleToggleBlockComplete}
+                  onLaunchBlockInWorld={handleLaunchBlockInWorld}
+                  onOpenWorldTab={() => handleNavigateTab('studyuniverse')}
                 />
               </Suspense>
+            </div>
+          )}
+
+          {visitedTabs.has('studyuniverse') && (
+            <div className={activeTab === 'studyuniverse' ? 'w-full animate-fade-in' : 'hidden'} aria-hidden={activeTab !== 'studyuniverse'}>
+              <TabErrorBoundary>
+                <Suspense fallback={<TabLoadingSkeleton />}>
+                  <StudyUniverseTab
+                    state={appData.studyUniverse || createInitialStudyUniverseState()}
+                    sanctuary={syncedSanctuary}
+                    pendingWorldLaunch={pendingWorldLaunch}
+                    language={language}
+                    isActive={activeTab === 'studyuniverse' && !isFocusModeOpen}
+                    streak={currentStreak}
+                    completedTasksCount={(appData.tasks || []).filter((t) => t.status === 'completed').length}
+                    reviewedLessonsCount={(appData.lessons || []).reduce((sum, l) => sum + (l.reviewCount || 0), 0)}
+                    ambientEnabled={appData.settings.worldAmbientEnabled ?? true}
+                    ambientVolume={appData.settings.worldAmbientVolume ?? 0.35}
+                    onToggleAmbient={() =>
+                      handleUpdateSettings({
+                        worldAmbientEnabled: !(appData.settings.worldAmbientEnabled ?? true),
+                      })
+                    }
+                    onChange={handleStudyUniverseChange}
+                    onSanctuaryChange={handleSanctuaryChange}
+                    onCommitSanctuarySession={handleSanctuarySessionCommit}
+                    onClearPendingWorldLaunch={() => setPendingWorldLaunch(null)}
+                    onOpenFocusMode={() => {
+                      setFocusClockNow(Date.now());
+                      setIsFocusMinimized(false);
+                      setIsFocusModeOpen(true);
+                    }}
+                  />
+                </Suspense>
+              </TabErrorBoundary>
             </div>
           )}
 
@@ -1428,6 +1661,8 @@ export default function App() {
             isMinimized={isFocusMinimized}
             activeBlock={activeFocusBlock}
             language={language}
+            studyUniverse={appData.studyUniverse}
+            onCommitStudySession={handleStudyUniverseFocusCommit}
             onClose={() => {
               chimePlayer.playChime('modal_close');
               setIsFocusModeOpen(false);

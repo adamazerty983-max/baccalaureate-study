@@ -7,6 +7,7 @@ export const tabLoaders: Record<Exclude<MainTabType, 'dashboard'>, () => Promise
   homework: () => import('../components/tabs/HomeworkTab'),
   notes: () => import('../components/tabs/LectureNotesTab'),
   timeblocking: () => import('../components/tabs/TimeBlockingTab'),
+  studyuniverse: () => import('../features/study-universe/StudyUniverseTab'),
   revision: () => import('../components/tabs/RevisionTab'),
   average: () => import('../components/tabs/AverageTab'),
   goals: () => import('../components/tabs/GoalsTab'),
@@ -42,6 +43,7 @@ export function startIdleTabPreloading(delayMs = 800): () => void {
   const prefetchQueue: Array<keyof typeof tabLoaders> = [
     'tasks',
     'timeblocking',
+    'studyuniverse',
     'quizzes',
     'homework',
     'notes',

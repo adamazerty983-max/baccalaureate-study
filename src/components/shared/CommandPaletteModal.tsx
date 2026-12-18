@@ -34,6 +34,7 @@ const TAB_KEYWORDS: Record<MainTabType, string[]> = {
   homework: ['homework', 'devoirs', 'واجبات', 'فروض منزلية'],
   notes: ['notes', 'cours', 'lectures', 'ملخصات', 'دروس'],
   timeblocking: ['planner', 'planning', 'schedule', 'emploi', 'مخطط', 'تخطيط', 'جدول'],
+  studyuniverse: ['study universe', 'universe', 'solar system', 'space', 'univers', 'espace', 'عالم الدراسة', 'الفضاء'],
   revision: ['revision', 'leitner', 'memorize', 'مراجعة', 'تكرار'],
   average: ['average', 'moyenne', 'grades', 'notes', 'معدل', 'نقط'],
   goals: ['goals', 'objectifs', 'أهداف', 'طموحات'],

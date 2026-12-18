@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs>
+  <radialGradient id="space"><stop stop-color="#1b2643"/><stop offset=".52" stop-color="#10182d"/><stop offset="1" stop-color="#080d19"/></radialGradient>
+  <radialGradient id="sun"><stop stop-color="#fff3c4"/><stop offset=".38" stop-color="#ffc677"/><stop offset=".76" stop-color="#f8844e"/><stop offset="1" stop-color="#cc4d51"/></radialGradient>
+  <linearGradient id="panel" x2="0" y2="1"><stop stop-color="#1d2a43" stop-opacity=".9"/><stop offset="1" stop-color="#111a2d" stop-opacity=".88"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="18"/></filter>
+  <filter id="smallGlow"><feGaussianBlur stdDeviation="5"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#space)"/>
+<g fill="#dce9ff" opacity=".75">
+  <circle cx="92" cy="110" r="2"/><circle cx="231" cy="255" r="1.5"/><circle cx="358" cy="92" r="2"/><circle cx="520" cy="194" r="1.5"/><circle cx="667" cy="74" r="2"/><circle cx="831" cy="169" r="1.4"/><circle cx="984" cy="74" r="1.7"/><circle cx="1175" cy="154" r="1.5"/><circle cx="1450" cy="93" r="2"/><circle cx="1538" cy="258" r="1.3"/>
+  <circle cx="76" cy="499" r="1.4"/><circle cx="308" cy="687" r="1.8"/><circle cx="478" cy="795" r="1.3"/><circle cx="1057" cy="759" r="1.7"/><circle cx="1314" cy="672" r="1.4"/><circle cx="1509" cy="802" r="1.8"/><circle cx="1412" cy="439" r="1.2"/><circle cx="114" cy="817" r="1.6"/><circle cx="726" cy="821" r="1.5"/>
+</g>
+<ellipse cx="794" cy="476" rx="138" ry="69" fill="#e97d81" opacity=".12" filter="url(#glow)"/>
+<g fill="none" stroke="#8293b3" stroke-opacity=".27">
+  <ellipse cx="760" cy="470" rx="180" ry="84"/><ellipse cx="760" cy="470" rx="265" ry="125"/><ellipse cx="760" cy="470" rx="356" ry="166"/><ellipse cx="760" cy="470" rx="457" ry="212"/><ellipse cx="760" cy="470" rx="567" ry="262"/><ellipse cx="760" cy="470" rx="680" ry="315"/>
+</g>
+<circle cx="760" cy="470" r="104" fill="#ff9c64" opacity=".3" filter="url(#glow)"/>
+<circle cx="760" cy="470" r="76" fill="url(#sun)"/>
+<path d="M712 470c18-40 71-48 99-23 18 16 26 42 13 63-23 39-85 44-112 11" fill="none" stroke="#fff1bd" stroke-opacity=".46" stroke-width="5"/>
+<g>
+ <circle cx="938" cy="470" r="21" fill="#4f877f"/><path d="M923 469q14-18 30-6" stroke="#b4e6d3" stroke-width="4" fill="none"/><circle cx="938" cy="470" r="29" fill="none" stroke="#6bc9c7" opacity=".25" stroke-width="5"/>
+ <circle cx="1002" cy="386" r="15" fill="#b66b46"/><path d="M990 387l22-7" stroke="#efb969" stroke-width="4"/>
+ <circle cx="1114" cy="559" r="19" fill="#467b58"/><path d="M1101 560q15-13 26-5" stroke="#a8da86" stroke-width="4" fill="none"/>
+ <circle cx="1193" cy="336" r="14" fill="#79515d"/><path d="M1183 334l19 8" stroke="#ef8b76" stroke-width="3"/>
+ <circle cx="1292" cy="612" r="13" fill="#7295b5"/><ellipse cx="1292" cy="612" rx="23" ry="7" fill="none" stroke="#c8d1f4" stroke-width="3" transform="rotate(-22 1292 612)"/>
+ <circle cx="1399" cy="299" r="17" fill="#8f9a9c"/><ellipse cx="1399" cy="299" rx="29" ry="8" fill="none" stroke="#e6c782" stroke-width="3" transform="rotate(17 1399 299)"/>
+ <circle cx="1440" cy="676" r="15" fill="#71528c"/><path d="M1428 677q12-14 23-5" stroke="#d8a6df" stroke-width="3" fill="none"/>
+</g>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#eff4ff">
+  <text x="92" y="94" font-size="17" letter-spacing="4" fill="#9bb3d5">STUDY UNIVERSE / REFERENCE 01</text>
+  <text x="92" y="155" font-size="42" font-weight="650">A quiet system to grow into</text>
+  <text x="94" y="192" font-size="18" fill="#a9bad4">One readable orbital map · soft planet colors · sparse stars · restrained glow</text>
+  <g transform="translate(92 742)">
+    <rect width="330" height="98" rx="18" fill="url(#panel)" stroke="#7284a7" stroke-opacity=".32"/>
+    <circle cx="39" cy="37" r="8" fill="#ffbd73"/><text x="63" y="42" font-size="16">warm sun core</text>
+    <circle cx="39" cy="70" r="7" fill="#6bc9c7"/><text x="63" y="75" font-size="16">distinct worlds, not busy UI</text>
+  </g>
+</g>
+</svg>
