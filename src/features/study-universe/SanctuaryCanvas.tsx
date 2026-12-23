@@ -92,7 +92,7 @@ export const SanctuaryCanvas = forwardRef<CozyVoxelSceneHandle, SanctuaryCanvasP
           dpr={[1, 1.25]}
           shadows
           orthographic
-          camera={{ position: [22, 23, 22], zoom: 28, near: -80, far: 160 }}
+          camera={{ position: [22, 20, 22], zoom: 38, near: -80, far: 160 }}
           gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}
           fallback={<SanctuaryFallback language={language} />}
         >

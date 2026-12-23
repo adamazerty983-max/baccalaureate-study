@@ -680,14 +680,17 @@ const SignatureBuildingBody: React.FC<{
     case 'tower':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Defense Ion / Quantum Beacon Tower */}
-          <mesh position={[0, 0.42, 0]} castShadow receiveShadow><cylinderGeometry args={[0.46, 0.56, 0.52, 8]} /><meshLambertMaterial map={tex.techWhite} /></mesh>
-          <mesh position={[0, 0.92, 0]} castShadow><cylinderGeometry args={[0.32, 0.4, 0.54, 8]} /><meshLambertMaterial color={armorWhite} /></mesh>
-          <mesh position={[0, 1.28, 0]} castShadow><cylinderGeometry args={[0.38, 0.38, 0.16, 8]} /><meshLambertMaterial color={darkSlate} /></mesh>
-          <mesh position={[0, 1.48, 0]}><cylinderGeometry args={[0.22, 0.24, 0.28, 8]} /><meshBasicMaterial color={glowCyan} /></mesh>
-          <mesh position={[0, 1.72, 0]} castShadow><coneGeometry args={[0.28, 0.26, 8]} /><meshLambertMaterial color={darkSlate} /></mesh>
-          <mesh position={[0, 1.9, 0]}><boxGeometry args={[0.1, 0.14, 0.1]} /><meshBasicMaterial color={glowAmber} /></mesh>
-          {isComplete && <RotatingBeaconBeam pos={[0, 1.48, 0]} />}
+          {/* Iconic Coral-Red & Bright-White Striped Beacon Lighthouse (Direct nod to uploaded reference!) */}
+          <mesh position={[0, 0.24, 0]} castShadow receiveShadow><cylinderGeometry args={[0.52, 0.6, 0.26, 8]} /><meshLambertMaterial color="#f8fafc" /></mesh>
+          <mesh position={[0, 0.5, 0]} castShadow><cylinderGeometry args={[0.44, 0.52, 0.26, 8]} /><meshLambertMaterial color="#f25c54" /></mesh>
+          <mesh position={[0, 0.76, 0]} castShadow><cylinderGeometry args={[0.38, 0.44, 0.26, 8]} /><meshLambertMaterial color="#ffffff" /></mesh>
+          <mesh position={[0, 1.02, 0]} castShadow><cylinderGeometry args={[0.33, 0.38, 0.26, 8]} /><meshLambertMaterial color="#f25c54" /></mesh>
+          <mesh position={[0, 1.28, 0]} castShadow><cylinderGeometry args={[0.3, 0.33, 0.24, 8]} /><meshLambertMaterial color="#ffffff" /></mesh>
+          <mesh position={[0, 1.48, 0]} castShadow><cylinderGeometry args={[0.34, 0.34, 0.08, 8]} /><meshLambertMaterial color="#cbd5e1" /></mesh>
+          <mesh position={[0, 1.66, 0]}><cylinderGeometry args={[0.24, 0.26, 0.28, 8]} /><meshBasicMaterial color={isComplete ? '#fde047' : glowCyan} /></mesh>
+          <mesh position={[0, 1.88, 0]} castShadow><coneGeometry args={[0.32, 0.26, 8]} /><meshLambertMaterial color="#f25c54" /></mesh>
+          <mesh position={[0, 2.04, 0]}><boxGeometry args={[0.1, 0.12, 0.1]} /><meshBasicMaterial color={glowAmber} /></mesh>
+          {isComplete && <RotatingBeaconBeam pos={[0, 1.66, 0]} />}
         </AnimatedStage>
       );
 
@@ -892,15 +895,15 @@ export const PixelArchitectElement: React.FC<PixelArchitectElementProps> = ({
   }
 
   return (
-    <group scale={1.08}>
-      {/* Stage 0: Crisp Recessed Sci-Fi Plot Pad */}
+    <group scale={1.14}>
+      {/* Stage 0: Crisp Recessed Plot Tile Pad with Clear Contrast */}
       <mesh position={[0, 0.03, 0]} receiveShadow>
         <boxGeometry args={[1.76, 0.06, 1.76]} />
         <meshLambertMaterial map={biomeTex} />
       </mesh>
       <mesh position={[0, 0.062, 0]} receiveShadow>
         <boxGeometry args={[1.5, 0.015, 1.5]} />
-        <meshLambertMaterial map={tex.padDeck} color={isNight ? '#64748b' : '#94a3b8'} />
+        <meshLambertMaterial map={isNight ? tex.padDeck : tex.sandPath} color={isNight ? '#64748b' : '#ffffff'} />
       </mesh>
 
       {stage === 0 && (

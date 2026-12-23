@@ -16,6 +16,13 @@ export interface PixelTextureSet {
   techWhite: THREE.CanvasTexture;
   domeGlass: THREE.CanvasTexture;
   water: THREE.CanvasTexture;
+  waterEdge: THREE.CanvasTexture;
+  sandPath: THREE.CanvasTexture;
+  earthSide: THREE.CanvasTexture;
+  desertSide: THREE.CanvasTexture;
+  snowSide: THREE.CanvasTexture;
+  volcanicSide: THREE.CanvasTexture;
+  crystalSide: THREE.CanvasTexture;
   grassDeck: THREE.CanvasTexture;
   desertDeck: THREE.CanvasTexture;
   snowDeck: THREE.CanvasTexture;
@@ -197,12 +204,100 @@ export function getPixelTextureSet(): PixelTextureSet {
   });
 
   const water = makeCanvas(32, (ctx, s) => {
-    px(ctx, 0, 0, s, s, '#3b7fa1');
-    px(ctx, 4, 6, 8, 1, '#7dd3fc');
-    px(ctx, 18, 14, 10, 1, '#7dd3fc');
-    px(ctx, 8, 24, 9, 1, '#bae6fd');
-    px(ctx, 20, 4, 6, 1, '#58a6cc');
-  }, 2, 4);
+    px(ctx, 0, 0, s, s, '#36cde0');
+    // Subtle crisp tile border like Color Land
+    px(ctx, 0, 0, s, 1, '#58e2f2');
+    px(ctx, 0, 0, 1, s, '#58e2f2');
+    px(ctx, 0, 16, s, 1, '#28b8cc');
+    px(ctx, 16, 0, 1, s, '#28b8cc');
+    // Sparkling surface highlights
+    px(ctx, 4, 5, 6, 1, '#aef6ff');
+    px(ctx, 19, 11, 7, 1, '#e0fbff');
+    px(ctx, 7, 22, 6, 1, '#aef6ff');
+    px(ctx, 21, 27, 5, 1, '#79e8f5');
+  }, 4, 4);
+
+  const waterEdge = makeCanvas(32, (ctx, s) => {
+    px(ctx, 0, 0, s, s, '#22b8cf');
+    // Bright top water rim
+    px(ctx, 0, 0, s, 3, '#72eaf7');
+    px(ctx, 0, 3, s, 1, '#e6fcff');
+    // Mid-depth wave band
+    px(ctx, 0, 10, s, 10, '#1aa3b8');
+    // Deep lower water band
+    px(ctx, 0, 20, s, 12, '#138699');
+    // Signature stylized white wave ribbons (like Color Land!)
+    for (let x = 0; x < s; x += 1) {
+      const y1 = 11 + Math.round(Math.sin((x / s) * Math.PI * 2) * 1.4);
+      const y2 = 21 + Math.round(Math.cos((x / s) * Math.PI * 2) * 1.5);
+      px(ctx, x, y1, 1, 2, '#99f0fa');
+      px(ctx, x, y2, 1, 1, '#73e2f0');
+    }
+  }, 5, 1);
+
+  const sandPath = makeCanvas(32, (ctx, s) => {
+    px(ctx, 0, 0, s, s, '#f6e4b8');
+    // Crisp cozy tile grid lines
+    px(ctx, 0, 0, s, 1, '#dfca95');
+    px(ctx, 0, 0, 1, s, '#dfca95');
+    px(ctx, 0, 16, s, 1, '#e5d19e');
+    px(ctx, 16, 0, 1, s, '#e5d19e');
+    // Sunlit bevel corners & pebble dots
+    px(ctx, 1, 1, s - 1, 1, '#fcf2d6');
+    px(ctx, 5, 7, 2, 1, '#e5cc93');
+    px(ctx, 21, 19, 2, 1, '#e5cc93');
+    px(ctx, 11, 26, 2, 1, '#fff8e7');
+  }, 4, 4);
+
+  const earthSide = makeCanvas(32, (ctx, s) => {
+    px(ctx, 0, 0, s, 12, '#a87046');
+    px(ctx, 0, 12, s, 10, '#8a5934');
+    px(ctx, 0, 22, s, 10, '#694125');
+    // Subtle pixel soil strata pebbles
+    px(ctx, 4, 6, 4, 2, '#915d38');
+    px(ctx, 20, 4, 5, 2, '#bd8356');
+    px(ctx, 11, 15, 6, 2, '#734729');
+    px(ctx, 24, 25, 4, 2, '#805232');
+    px(ctx, 0, 12, s, 1, '#784c2d');
+    px(ctx, 0, 22, s, 1, '#54331d');
+  }, 4, 1);
+
+  const desertSide = makeCanvas(32, (ctx, s) => {
+    px(ctx, 0, 0, s, 11, '#d99a54');
+    px(ctx, 0, 11, s, 11, '#bc7a3c');
+    px(ctx, 0, 22, s, 10, '#8f5628');
+    px(ctx, 6, 5, 5, 2, '#e8b374');
+    px(ctx, 19, 15, 6, 2, '#a86931');
+    px(ctx, 0, 11, s, 1, '#a66832');
+    px(ctx, 0, 22, s, 1, '#73441e');
+  }, 4, 1);
+
+  const snowSide = makeCanvas(32, (ctx, s) => {
+    px(ctx, 0, 0, s, 10, '#e2f1ff');
+    px(ctx, 0, 10, s, 12, '#8cb8dc');
+    px(ctx, 0, 22, s, 10, '#5a84ab');
+    px(ctx, 5, 9, 4, 3, '#f8fafc');
+    px(ctx, 18, 9, 5, 2, '#f8fafc');
+    px(ctx, 11, 16, 6, 2, '#729ec4');
+  }, 4, 1);
+
+  const volcanicSide = makeCanvas(32, (ctx, s) => {
+    px(ctx, 0, 0, s, 14, '#3d3345');
+    px(ctx, 0, 14, s, 18, '#261f2b');
+    // Glowing magma fissure veins along cliff edge
+    px(ctx, 4, 11, 7, 2, '#f97316');
+    px(ctx, 6, 11, 3, 1, '#fde047');
+    px(ctx, 19, 17, 6, 2, '#ea580c');
+    px(ctx, 21, 17, 2, 1, '#fbbf24');
+  }, 4, 1);
+
+  const crystalSide = makeCanvas(32, (ctx, s) => {
+    px(ctx, 0, 0, s, 12, '#624196');
+    px(ctx, 0, 12, s, 10, '#492d78');
+    px(ctx, 0, 22, s, 10, '#321c57');
+    px(ctx, 5, 10, 4, 3, '#c084fc');
+    px(ctx, 21, 15, 3, 3, '#38bdf8');
+  }, 4, 1);
 
   const windowCyan = makeCanvas(16, (ctx, s) => {
     px(ctx, 0, 0, s, s, '#1e293b');
@@ -233,59 +328,65 @@ export function getPixelTextureSet(): PixelTextureSet {
   });
 
   const grassDeck = makeCanvas(32, (ctx, s) => {
-    px(ctx, 0, 0, s, s, '#5da35e');
-    px(ctx, 0, 0, s, 1, '#3e7844');
-    px(ctx, 0, 0, 1, s, '#3e7844');
-    px(ctx, 16, 0, 1, s, '#4c8c50');
-    px(ctx, 0, 16, s, 1, '#4c8c50');
-    px(ctx, 3, 4, 3, 2, '#7bc471');
-    px(ctx, 19, 10, 4, 2, '#7bc471');
-    px(ctx, 8, 22, 3, 2, '#4a854d');
-    px(ctx, 23, 24, 2, 2, '#9ce084');
+    // Cheerful Color-Land sunlit lime-mint tile grid
+    px(ctx, 0, 0, s, s, '#85dc78');
+    px(ctx, 0, 0, s, 1, '#71c966');
+    px(ctx, 0, 0, 1, s, '#71c966');
+    px(ctx, 16, 0, 1, s, '#75ce6a');
+    px(ctx, 0, 16, s, 1, '#75ce6a');
+    // Subtle sunlit highlights & grass tufts
+    px(ctx, 1, 1, 14, 1, '#9be88f');
+    px(ctx, 17, 17, 14, 1, '#9be88f');
+    px(ctx, 4, 6, 2, 2, '#69bd5e');
+    px(ctx, 21, 9, 2, 2, '#a3ee97');
+    px(ctx, 9, 22, 2, 2, '#69bd5e');
+    px(ctx, 25, 25, 1, 1, '#fef08a');
+    px(ctx, 6, 11, 1, 1, '#fef08a');
   }, 7, 7);
 
   const desertDeck = makeCanvas(32, (ctx, s) => {
-    px(ctx, 0, 0, s, s, '#d99a54');
-    px(ctx, 0, 0, s, 1, '#9f6934');
-    px(ctx, 0, 0, 1, s, '#9f6934');
-    px(ctx, 16, 0, 1, s, '#b87d41');
-    px(ctx, 0, 16, s, 1, '#b87d41');
-    px(ctx, 4, 7, 5, 2, '#eab875');
-    px(ctx, 20, 12, 4, 2, '#b97b3f');
-    px(ctx, 10, 23, 5, 2, '#eab875');
+    px(ctx, 0, 0, s, s, '#f2c179');
+    px(ctx, 0, 0, s, 1, '#d9a459');
+    px(ctx, 0, 0, 1, s, '#d9a459');
+    px(ctx, 16, 0, 1, s, '#dfb06a');
+    px(ctx, 0, 16, s, 1, '#dfb06a');
+    px(ctx, 1, 1, 14, 1, '#fbd497');
+    px(ctx, 4, 7, 5, 2, '#fce0b3');
+    px(ctx, 20, 12, 4, 2, '#e2ad63');
+    px(ctx, 10, 23, 5, 2, '#fce0b3');
   }, 7, 7);
 
   const snowDeck = makeCanvas(32, (ctx, s) => {
-    px(ctx, 0, 0, s, s, '#dbeafe');
-    px(ctx, 0, 0, s, 1, '#93c5fd');
-    px(ctx, 0, 0, 1, s, '#93c5fd');
-    px(ctx, 16, 0, 1, s, '#bfdbfe');
-    px(ctx, 0, 16, s, 1, '#bfdbfe');
-    px(ctx, 5, 5, 4, 2, '#f8fafc');
+    px(ctx, 0, 0, s, s, '#e8f4ff');
+    px(ctx, 0, 0, s, 1, '#bfdcf7');
+    px(ctx, 0, 0, 1, s, '#bfdcf7');
+    px(ctx, 16, 0, 1, s, '#cce4fa');
+    px(ctx, 0, 16, s, 1, '#cce4fa');
+    px(ctx, 5, 5, 4, 2, '#ffffff');
     px(ctx, 18, 12, 5, 2, '#ffffff');
     px(ctx, 9, 24, 3, 2, '#bae6fd');
   }, 7, 7);
 
   const volcanicDeck = makeCanvas(32, (ctx, s) => {
-    px(ctx, 0, 0, s, s, '#342c3b');
-    px(ctx, 0, 0, s, 1, '#1e1924');
-    px(ctx, 0, 0, 1, s, '#1e1924');
-    px(ctx, 16, 0, 1, s, '#27202e');
-    px(ctx, 0, 16, s, 1, '#27202e');
-    px(ctx, 6, 8, 3, 2, '#4c4054');
-    px(ctx, 21, 14, 3, 1, '#ea580c');
-    px(ctx, 22, 14, 1, 1, '#fbbf24');
-    px(ctx, 8, 25, 2, 1, '#dc2626');
+    px(ctx, 0, 0, s, s, '#463b4f');
+    px(ctx, 0, 0, s, 1, '#2b2333');
+    px(ctx, 0, 0, 1, s, '#2b2333');
+    px(ctx, 16, 0, 1, s, '#362d3d');
+    px(ctx, 0, 16, s, 1, '#362d3d');
+    px(ctx, 6, 8, 3, 2, '#5c4e66');
+    px(ctx, 20, 14, 4, 1, '#f97316');
+    px(ctx, 21, 14, 2, 1, '#fde047');
+    px(ctx, 8, 25, 3, 1, '#ea580c');
   }, 7, 7);
 
   const crystalDeck = makeCanvas(32, (ctx, s) => {
-    px(ctx, 0, 0, s, s, '#4c3478');
-    px(ctx, 0, 0, s, 1, '#2d1c4d');
-    px(ctx, 0, 0, 1, s, '#2d1c4d');
-    px(ctx, 16, 0, 1, s, '#3b2661');
-    px(ctx, 0, 16, s, 1, '#3b2661');
-    px(ctx, 5, 6, 3, 2, '#6d4ca6');
-    px(ctx, 19, 10, 2, 2, '#a855f7');
+    px(ctx, 0, 0, s, s, '#634399');
+    px(ctx, 0, 0, s, 1, '#442b70');
+    px(ctx, 0, 0, 1, s, '#442b70');
+    px(ctx, 16, 0, 1, s, '#523482');
+    px(ctx, 0, 16, s, 1, '#523482');
+    px(ctx, 5, 6, 3, 2, '#8b65c7');
+    px(ctx, 19, 10, 2, 2, '#c084fc');
     px(ctx, 22, 23, 2, 2, '#38bdf8');
   }, 7, 7);
 
@@ -327,6 +428,13 @@ export function getPixelTextureSet(): PixelTextureSet {
     techWhite,
     domeGlass,
     water,
+    waterEdge,
+    sandPath,
+    earthSide,
+    desertSide,
+    snowSide,
+    volcanicSide,
+    crystalSide,
     grassDeck,
     desertDeck,
     snowDeck,

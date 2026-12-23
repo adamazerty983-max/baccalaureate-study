@@ -22,12 +22,12 @@ interface CelestialSpec {
 function getWorldPalette(worldId: string) {
   if (worldId === 'pastel-coast') {
     return {
-      nightZenith: '#050a16',
-      nightHorizon: '#0e2038',
-      nightNadir: '#03060e',
-      dayZenith: '#0369a1',
-      dayHorizon: '#7dd3fc',
-      dayNadir: '#0c4a6e',
+      nightZenith: '#0c1638',
+      nightHorizon: '#1e2c5e',
+      nightNadir: '#070d24',
+      dayZenith: '#71c6e0',
+      dayHorizon: '#e8e0b8',
+      dayNadir: '#52a8c7',
       primaryPlanet: '#fb923c',
       nebulaA: '#f59e0b',
       nebulaB: '#38bdf8',
@@ -35,12 +35,12 @@ function getWorldPalette(worldId: string) {
   }
   if (worldId === 'snowy-station') {
     return {
-      nightZenith: '#040712',
-      nightHorizon: '#141e38',
-      nightNadir: '#04060f',
-      dayZenith: '#1d4ed8',
-      dayHorizon: '#bae6fd',
-      dayNadir: '#1e3a8a',
+      nightZenith: '#0b1436',
+      nightHorizon: '#203363',
+      nightNadir: '#060c22',
+      dayZenith: '#64b5dc',
+      dayHorizon: '#dff4ff',
+      dayNadir: '#4a98c2',
       primaryPlanet: '#bae6fd',
       nebulaA: '#818cf8',
       nebulaB: '#38bdf8',
@@ -48,12 +48,12 @@ function getWorldPalette(worldId: string) {
   }
   if (worldId === 'magma-forge') {
     return {
-      nightZenith: '#0a0408',
-      nightHorizon: '#2a0e14',
-      nightNadir: '#060306',
-      dayZenith: '#7c2d12',
-      dayHorizon: '#fdba74',
-      dayNadir: '#431407',
+      nightZenith: '#1a0a18',
+      nightHorizon: '#3d1924',
+      nightNadir: '#100610',
+      dayZenith: '#7c4352',
+      dayHorizon: '#f5b895',
+      dayNadir: '#572c38',
       primaryPlanet: '#f97316',
       nebulaA: '#ef4444',
       nebulaB: '#fbbf24',
@@ -61,26 +61,27 @@ function getWorldPalette(worldId: string) {
   }
   if (worldId === 'crystal-nebula') {
     return {
-      nightZenith: '#070316',
-      nightHorizon: '#1e1042',
-      nightNadir: '#050210',
-      dayZenith: '#4c1d95',
-      dayHorizon: '#c4b5fd',
-      dayNadir: '#2e1065',
+      nightZenith: '#14082e',
+      nightHorizon: '#321663',
+      nightNadir: '#0a041a',
+      dayZenith: '#7c6bc4',
+      dayHorizon: '#ddd0fa',
+      dayNadir: '#584499',
       primaryPlanet: '#c084fc',
       nebulaA: '#a855f7',
       nebulaB: '#22d3ee',
     };
   }
+  // Lush Nova Terra: bright, calm, unmistakable Color-Land sky blue / Poly-Star violet cosmos
   return {
-    nightZenith: '#04060f',
-    nightHorizon: '#111a30',
-    nightNadir: '#04060c',
-    dayZenith: '#1d4ed8',
-    dayHorizon: '#7dd3fc',
-    dayNadir: '#0f2d5e',
-    primaryPlanet: '#38bdf8',
-    nebulaA: '#6366f1',
+    nightZenith: '#100d2e',
+    nightHorizon: '#2a1d54',
+    nightNadir: '#080c24',
+    dayZenith: '#6ec4de',
+    dayHorizon: '#c9edf5',
+    dayNadir: '#59aec9',
+    primaryPlanet: '#7dd3fc',
+    nebulaA: '#a855f7',
     nebulaB: '#2dd4bf',
   };
 }
