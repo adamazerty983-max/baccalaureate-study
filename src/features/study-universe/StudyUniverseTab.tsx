@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Award,
   Check,
   Clock,
   Crosshair,
+  Globe,
   Lock,
   Maximize2,
   Minus,
@@ -58,8 +59,27 @@ import type {
   SanctuaryState,
   WorldFocusLaunchPayload,
 } from './sanctuaryTypes';
-import type { StudyUniverseState } from './types';
+import type { StudyUniverseState, UniverseGraphicsPreset } from './types';
+import {
+  ACHIEVEMENTS,
+  FIRST_PLANET_ID,
+  PLANETS,
+  getPlanetBuildings,
+  getPlanetById,
+  localize as localizeUniverse,
+} from './catalog';
+import {
+  getBuildingProgress,
+  getBuildingRemainingSeconds,
+  getBuildingStatus,
+  setCurrentPlanet,
+  setGraphicsPreset,
+} from './progression';
 import { computeBacMilestones, getSubjectNeonColor } from './baccalaureateMilestones';
+
+const LazyStudyUniverseScene = lazy(() =>
+  import('./StudyUniverseScene').then((m) => ({ default: m.StudyUniverseScene }))
+);
 
 interface StudyUniverseTabProps {
   state: StudyUniverseState;
@@ -96,6 +116,7 @@ interface ActiveLiveSession {
 }
 
 export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
+  state: universeState,
   sanctuary: propSanctuary,
   pendingWorldLaunch,
   language,
@@ -106,9 +127,11 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
   ambientEnabled = true,
   ambientVolume = 0.35,
   onToggleAmbient,
+  onChange: onUniverseChange,
   onSanctuaryChange,
   onCommitSanctuarySession,
   onClearPendingWorldLaunch,
+  onOpenFocusMode,
 }) => {
   const locale: SanctuaryLanguage = language === 'ar' || language === 'fr' ? language : 'en';
   const isAr = language === 'ar';
@@ -139,6 +162,9 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
   const [isWorldDrawerOpen, setIsWorldDrawerOpen] = useState<boolean>(false);
   const [isMilestonesOpen, setIsMilestonesOpen] = useState<boolean>(false);
   const [celebrationText, setCelebrationText] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'sanctuary' | 'galaxy'>('sanctuary');
+  const [galaxySceneMode, setGalaxySceneMode] = useState<'galaxy' | 'planet'>('galaxy');
+  const [selectedUniverseBuildingId, setSelectedUniverseBuildingId] = useState<string | undefined>();
   const advancingPartRef = useRef<string | null>(null);
 
   const prevUnlockedRef = useRef({
@@ -598,6 +624,182 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
   );
   const unlockedMilestonesCount = bacMilestones.filter((m) => m.unlocked).length;
 
+  const currentPlanet = useMemo(
+    () => getPlanetById(universeState.currentPlanetId) || getPlanetById(FIRST_PLANET_ID) || PLANETS[0],
+    [universeState.currentPlanetId]
+  );
+
+  const planetProgressById = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const p of PLANETS) {
+      const required = p.requiredBlueprintIds;
+      const done = required.filter((bpId) =>
+        universeState.completedBuildingIds.includes(`${p.id}:${bpId}`)
+      ).length;
+      map[p.id] = required.length > 0 ? done / required.length : 0;
+    }
+    return map;
+  }, [universeState.completedBuildingIds]);
+
+  const planetBuildings = useMemo(
+    () => getPlanetBuildings(currentPlanet.id),
+    [currentPlanet.id]
+  );
+
+  const progressByBuilding = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const entry of planetBuildings) {
+      map[entry.id] = getBuildingProgress(universeState, entry.id);
+    }
+    return map;
+  }, [planetBuildings, universeState]);
+
+  const selectedUniverseEntry = useMemo(
+    () => planetBuildings.find((b) => b.id === selectedUniverseBuildingId) || planetBuildings[0],
+    [planetBuildings, selectedUniverseBuildingId]
+  );
+
+  const universeAchievementsCount = Object.keys(universeState.achievementUnlocks).length;
+
+  if (viewMode === 'galaxy') {
+    const xpPct = universeState.xpToNextLevel > 0
+      ? Math.min(100, Math.round((universeState.xpIntoLevel / universeState.xpToNextLevel) * 100))
+      : 0;
+    return (
+      <div
+        dir={isAr ? 'rtl' : 'ltr'}
+        className="relative w-full h-[calc(100vh-225px)] min-h-[440px] rounded-3xl overflow-hidden border border-slate-200/80 dark:border-white/10 shadow-2xl select-none bg-[#080d1b]"
+      >
+        <Suspense
+          fallback={
+            <div className="w-full h-full flex items-center justify-center text-xs font-bold text-slate-300">
+              {isAr ? 'جاري تحميل خريطة المجرة...' : language === 'fr' ? 'Chargement de la galaxie...' : 'Loading galaxy map...'}
+            </div>
+          }
+        >
+          <LazyStudyUniverseScene
+            language={locale}
+            active={isActive}
+            mode={galaxySceneMode}
+            planet={currentPlanet}
+            unlockedPlanetIds={universeState.unlockedPlanetIds}
+            completedPlanetIds={universeState.completedPlanetIds}
+            planetProgressById={planetProgressById}
+            graphicsPreset={universeState.graphicsPreset}
+            selectedBuildingId={selectedUniverseEntry?.id}
+            progressByBuilding={progressByBuilding}
+            completedBuildingIds={universeState.completedBuildingIds}
+            onSelectPlanet={(planetId) => {
+              if (!universeState.unlockedPlanetIds.includes(planetId)) return;
+              onUniverseChange(setCurrentPlanet(universeState, planetId));
+              setGalaxySceneMode('planet');
+            }}
+            onSelectBuilding={(buildingId) => setSelectedUniverseBuildingId(buildingId)}
+          />
+        </Suspense>
+
+        {/* Top-Start Switcher & Navigation */}
+        <div className="absolute top-3.5 start-3.5 z-20 flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setViewMode('sanctuary')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shadow-lg backdrop-blur-md border bg-white/90 text-slate-900 border-slate-200 hover:bg-white cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
+            <span>{isAr ? 'الجزيرة' : language === 'fr' ? 'Île 3D' : 'Island 3D'}</span>
+          </button>
+
+          {galaxySceneMode === 'planet' && (
+            <button
+              type="button"
+              onClick={() => setGalaxySceneMode('galaxy')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shadow-lg backdrop-blur-md border bg-slate-900/85 text-white border-white/15 hover:bg-slate-800 cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 text-cyan-300" />
+              <span>{isAr ? 'خريطة المجرة' : language === 'fr' ? 'Galaxie' : 'Galaxy'}</span>
+            </button>
+          )}
+
+          <div className="inline-flex items-center rounded-full bg-slate-900/85 backdrop-blur-md border border-white/15 p-0.5 text-[10.5px] font-bold">
+            {(['low', 'medium', 'high'] as UniverseGraphicsPreset[]).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => onUniverseChange(setGraphicsPreset(universeState, preset))}
+                className={`px-2 py-1 rounded-full transition-colors cursor-pointer ${
+                  universeState.graphicsPreset === preset
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {preset === 'low'
+                  ? isAr ? 'خفيف' : language === 'fr' ? 'Bas' : 'Low'
+                  : preset === 'medium'
+                    ? isAr ? 'متوسط' : language === 'fr' ? 'Moyen' : 'Med'
+                    : isAr ? 'عالٍ' : language === 'fr' ? 'Élevé' : 'High'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Top-End Level / XP / Achievements */}
+        <div className="absolute top-3.5 end-3.5 z-20 flex flex-col items-end gap-1.5">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/88 backdrop-blur-md border border-white/15 text-white text-xs font-bold shadow-lg">
+            <span className="text-amber-300 font-mono">Lv.{universeState.level}</span>
+            <span className="text-slate-500">·</span>
+            <span className="font-mono text-cyan-300">{universeState.totalXP} XP</span>
+            <span className="text-slate-500">·</span>
+            <Award className="w-3.5 h-3.5 text-amber-400" />
+            <span className="font-mono">{universeAchievementsCount}/{ACHIEVEMENTS.length}</span>
+          </div>
+          <div className="w-40 h-1.5 rounded-full bg-slate-800 overflow-hidden border border-white/10">
+            <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-indigo-500" style={{ width: `${xpPct}%` }} />
+          </div>
+        </div>
+
+        {/* Bottom Docked Info & Authoritative Focus Launch */}
+        <div className="absolute bottom-3 start-3 end-3 z-20 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
+          <div className="pointer-events-auto max-w-sm rounded-2xl bg-slate-900/90 backdrop-blur-xl border border-white/15 p-3 text-white shadow-2xl space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-extrabold truncate">
+                {localizeUniverse(currentPlanet.name, locale)}
+              </div>
+              <span className="text-[10.5px] font-mono text-cyan-300">
+                {Math.round((planetProgressById[currentPlanet.id] || 0) * 100)}%
+              </span>
+            </div>
+            {galaxySceneMode === 'planet' && selectedUniverseEntry && (
+              <div className="text-[11px] text-slate-300 space-y-0.5">
+                <div className="font-bold text-white flex items-center justify-between gap-2">
+                  <span>{localizeUniverse(selectedUniverseEntry.blueprint.name, locale)}</span>
+                  <span className="font-mono text-amber-300">
+                    {Math.round((progressByBuilding[selectedUniverseEntry.id] || 0) * 100)}%
+                  </span>
+                </div>
+                <div className="text-[10.5px] text-slate-400">
+                  {getBuildingStatus(universeState, selectedUniverseEntry.id) === 'completed'
+                    ? (isAr ? 'مكتمل ✓' : language === 'fr' ? 'Terminé ✓' : 'Completed ✓')
+                    : (isAr
+                        ? `المتبقي: ${formatDurationCompact(getBuildingRemainingSeconds(universeState, selectedUniverseEntry.id), locale)}`
+                        : `${formatDurationCompact(getBuildingRemainingSeconds(universeState, selectedUniverseEntry.id), locale)} left`)}
+                  {' · '}+{selectedUniverseEntry.blueprint.completionXP} XP
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onOpenFocusMode}
+              className="w-full py-1.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>{isAr ? 'ابدأ جلسة Focus لبناء هذا العالم' : language === 'fr' ? 'Lancer Focus pour construire' : 'Start Focus Session'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
@@ -623,8 +825,18 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
         onClearSelection={() => setIsInspectorOpen(false)}
       />
 
-      {/* TOP-LEFT / TOP-START HUD: Day/Night + Zoom + Labels */}
+      {/* TOP-LEFT / TOP-START HUD: Galaxy Switcher + Day/Night + Zoom + Labels */}
       <div className="absolute top-3.5 start-3.5 z-20 flex items-center gap-2 flex-wrap">
+        <button
+          type="button"
+          onClick={() => setViewMode('galaxy')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shadow-lg backdrop-blur-md border bg-indigo-600/90 text-white border-indigo-400 hover:bg-indigo-500 transition-all cursor-pointer active:scale-95"
+          title={isAr ? 'عرض المجرة والكواكب السبع (مرتبطة بـ Focus)' : language === 'fr' ? 'Vue Galaxie & 7 planètes (liée à Focus)' : 'Galaxy & 7 Planets View (linked to Focus)'}
+        >
+          <Globe className="w-3.5 h-3.5" />
+          <span>{isAr ? 'المجرة' : language === 'fr' ? 'Galaxie' : 'Galaxy'}</span>
+        </button>
+
         <button
           type="button"
           onClick={handleToggleDayNight}
