@@ -1,4 +1,4 @@
-import React, { Component, Suspense, forwardRef, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Component, Suspense, forwardRef, useMemo, useRef, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -33,8 +33,8 @@ interface SanctuaryCanvasProps {
 
 const PRESET_RENDER: Record<UniverseGraphicsPreset, { dpr: [number, number]; antialias: boolean; shadows: boolean }> = {
   low: { dpr: [0.85, 1], antialias: false, shadows: false },
-  medium: { dpr: [1, 1.25], antialias: true, shadows: true },
-  high: { dpr: [1, 1.5], antialias: true, shadows: true },
+  medium: { dpr: [1, 1.15], antialias: true, shadows: true },
+  high: { dpr: [1, 1.4], antialias: true, shadows: true },
 };
 
 export const SanctuaryCanvas = forwardRef<CozyVoxelSceneHandle, SanctuaryCanvasProps>(({
@@ -55,12 +55,8 @@ export const SanctuaryCanvas = forwardRef<CozyVoxelSceneHandle, SanctuaryCanvasP
   onSelectElement,
   onClearSelection,
 }, ref) => {
-  const [webglReady, setWebglReady] = useState<boolean | null>(null);
+  const [webglReady] = useState<boolean>(() => checkWebGL2());
   const labelRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-
-  useEffect(() => {
-    setWebglReady(checkWebGL2());
-  }, []);
 
   const isAr = language === 'ar';
   const renderCfg = PRESET_RENDER[graphicsPreset];
@@ -102,13 +98,13 @@ export const SanctuaryCanvas = forwardRef<CozyVoxelSceneHandle, SanctuaryCanvasP
           key={`${graphicsPreset}`}
           className="w-full h-full block"
           dpr={renderCfg.dpr}
-          shadows={renderCfg.shadows ? 'percentage' : false}
+          shadows={renderCfg.shadows}
           orthographic
           camera={{ position: [22, 20, 22], zoom: 34, near: -80, far: 220 }}
           gl={{
             antialias: renderCfg.antialias,
             alpha: false,
-            powerPreference: graphicsPreset === 'low' ? 'low-power' : 'high-performance',
+            powerPreference: graphicsPreset === 'low' ? 'low-power' : 'default',
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.05,
           }}

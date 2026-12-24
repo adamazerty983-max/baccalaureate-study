@@ -41,9 +41,9 @@ export function preloadTab(tabId: MainTabType | string): void {
  */
 export function startIdleTabPreloading(delayMs = 800): () => void {
   const prefetchQueue: Array<keyof typeof tabLoaders> = [
+    'studyuniverse',
     'tasks',
     'timeblocking',
-    'studyuniverse',
     'quizzes',
     'homework',
     'notes',

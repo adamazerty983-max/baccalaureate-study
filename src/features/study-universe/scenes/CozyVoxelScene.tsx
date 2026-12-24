@@ -677,15 +677,6 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
             ? tex.crystalSide
             : tex.earthSide;
 
-  const channelTex =
-    biome === 'volcanic'
-      ? tex.lavaRiver
-      : biome === 'snow'
-        ? tex.iceWater
-        : biome === 'crystal'
-          ? tex.crystalRiver
-          : tex.water;
-
   const shadowMapSize = graphicsPreset === 'high' ? 1024 : 512;
   const starCount = graphicsPreset === 'low' ? 180 : graphicsPreset === 'medium' ? 300 : 420;
 
@@ -737,7 +728,7 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
         </mesh>
 
         {/* Stratified Lower Rock Slab Tier */}
-        <mesh position={[0, -0.95, 0]} geometry={islandGeo.under} receiveShadow castShadow>
+        <mesh position={[0, -0.95, 0]} geometry={islandGeo.under} receiveShadow>
           <meshStandardMaterial
             map={earthSideTex}
             roughness={0.94}

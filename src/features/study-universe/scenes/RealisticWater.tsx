@@ -141,7 +141,7 @@ export const RealisticWater: React.FC<RealisticWaterProps> = ({
 
       {/* Flowing animated GLSL water surface */}
       <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[width, length, 16, 48]} />
+        <planeGeometry args={[width, length, 8, 24]} />
         <shaderMaterial
           ref={matRef}
           transparent

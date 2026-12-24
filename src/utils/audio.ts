@@ -1,7 +1,9 @@
 /**
- * Ambient, Calm, and Harmonious Web Audio Synthesizer for Baccalaureate Study Hub.
- * Features organic, warm tones (Sine + Low-Pass Filter) with zero harsh frequencies.
- * Inspired by Calm, Apple iOS haptics, and Notion.
+ * Studio-Grade Procedural Web Audio Engine for Baccalaureate Study Hub.
+ * Features a shared lightweight stereo room-reverb bus, warm velocity-shaped
+ * FM/harmonic voices, subtle pitch humanization to avoid ear fatigue, and
+ * soft low-pass mastering inspired by Linear, Notion, Apple, and Monument Valley.
+ * Zero external audio files — 100% offline-safe and instant.
  */
 
 export type SoundEffectType =
@@ -34,7 +36,12 @@ export type SoundEffectType =
 
 class CalmAudioEngine {
   private ctx: AudioContext | null = null;
-  private volume: number = 0.45; // Gentle default master volume
+  private dryBus: GainNode | null = null;
+  private wetBus: GainNode | null = null;
+  private masterGain: GainNode | null = null;
+  private clickNoiseBuffer: AudioBuffer | null = null;
+
+  private volume: number = 0.45;
   private enabled: boolean = true;
   private lastPlayTime: Record<string, number> = {};
   private lastRichSoundTime: number = 0;
@@ -42,10 +49,16 @@ class CalmAudioEngine {
 
   public setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.04);
+    }
   }
 
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(enabled ? this.volume : 0, this.ctx.currentTime, 0.04);
+    }
   }
 
   public isSoundEnabled(): boolean {
@@ -60,59 +73,209 @@ class CalmAudioEngine {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
+      if (!AudioCtx) return null;
+
+      const ctx = new AudioCtx();
+      this.ctx = ctx;
+
+      // Soft warm master bus with gentle high-cut & compression so overlapping chimes stay silky
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(this.volume, ctx.currentTime);
+
+      const masterFilter = ctx.createBiquadFilter();
+      masterFilter.type = 'lowpass';
+      masterFilter.frequency.setValueAtTime(5200, ctx.currentTime);
+      masterFilter.Q.setValueAtTime(0.5, ctx.currentTime);
+
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-16, ctx.currentTime);
+      compressor.knee.setValueAtTime(18, ctx.currentTime);
+      compressor.ratio.setValueAtTime(3, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.008, ctx.currentTime);
+      compressor.release.setValueAtTime(0.18, ctx.currentTime);
+
+      master.connect(masterFilter);
+      masterFilter.connect(compressor);
+      compressor.connect(ctx.destination);
+      this.masterGain = master;
+
+      // Dry path
+      const dry = ctx.createGain();
+      dry.gain.setValueAtTime(0.86, ctx.currentTime);
+      dry.connect(master);
+      this.dryBus = dry;
+
+      // Lightweight procedural 1.1s warm stereo room reverb
+      const wet = ctx.createGain();
+      wet.gain.setValueAtTime(0.28, ctx.currentTime);
+      const convolver = ctx.createConvolver();
+      convolver.buffer = this.createRoomImpulse(ctx, 1.1, 2.8);
+      wet.connect(convolver);
+      convolver.connect(master);
+      this.wetBus = wet;
+
+      // Pre-compute short tactile click noise buffer once
+      const nLen = Math.floor(ctx.sampleRate * 0.025);
+      const nBuf = ctx.createBuffer(1, nLen, ctx.sampleRate);
+      const nData = nBuf.getChannelData(0);
+      for (let i = 0; i < nLen; i += 1) {
+        const env = Math.pow(1 - i / nLen, 2.6);
+        nData[i] = (Math.random() * 2 - 1) * env;
       }
+      this.clickNoiseBuffer = nBuf;
     }
 
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
 
     return this.ctx;
   }
 
-  /**
-   * Helper: Plays a smooth, low-pass filtered resonant tone
-   */
-  private playTone(
+  private createRoomImpulse(ctx: AudioContext, seconds: number, decay: number): AudioBuffer {
+    const length = Math.floor(ctx.sampleRate * seconds);
+    const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch += 1) {
+      const data = impulse.getChannelData(ch);
+      let prev = 0;
+      for (let i = 0; i < length; i += 1) {
+        const t = i / length;
+        const white = Math.random() * 2 - 1;
+        // Gently darkened tail for warm wooden-hall feel (zero metallic hiss)
+        prev = prev * 0.62 + white * 0.38;
+        data[i] = prev * Math.pow(1 - t, decay) * 0.45;
+      }
+    }
+    return impulse;
+  }
+
+  private route(node: AudioNode, wetAmount: number): void {
+    if (!this.dryBus || !this.wetBus) return;
+    node.connect(this.dryBus);
+    if (wetAmount > 0 && this.ctx) {
+      const send = this.ctx.createGain();
+      send.gain.setValueAtTime(wetAmount, this.ctx.currentTime);
+      node.connect(send);
+      send.connect(this.wetBus);
+    }
+  }
+
+  /** Warm acoustic bell / felt-mallet tone with subtle 2nd harmonic shimmer & gentle decay. */
+  private playBell(
     freq: number,
     startTime: number,
     duration: number,
-    peakGain: number = 0.2,
-    type: OscillatorType = 'sine'
-  ) {
-    const ctx = this.getContext();
+    peakGain: number = 0.16,
+    opts?: { wet?: number; harmonicRatio?: number; harmonicGain?: number; cutoff?: number; attack?: number }
+  ): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    const wet = opts?.wet ?? 0.45;
+    const attack = opts?.attack ?? 0.014;
+    const cutoff = opts?.cutoff ?? 2800;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoff, startTime);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(420, cutoff * 0.35), startTime + duration);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(peakGain, startTime + attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    const fund = ctx.createOscillator();
+    fund.type = 'sine';
+    fund.frequency.setValueAtTime(freq, startTime);
+    fund.connect(filter);
+
+    const harmRatio = opts?.harmonicRatio ?? 2.0;
+    const harmGainAmt = opts?.harmonicGain ?? 0.18;
+    const harm = ctx.createOscillator();
+    const harmGain = ctx.createGain();
+    harm.type = 'triangle';
+    harm.frequency.setValueAtTime(freq * harmRatio, startTime);
+    harmGain.gain.setValueAtTime(harmGainAmt, startTime);
+    harmGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.55);
+    harm.connect(harmGain);
+    harmGain.connect(filter);
+
+    filter.connect(env);
+    this.route(env, wet);
+
+    fund.start(startTime);
+    harm.start(startTime);
+    fund.stop(startTime + duration + 0.05);
+    harm.stop(startTime + duration + 0.05);
+  }
+
+  /** Soft felt-wood tactile tap with micro pitch variation to avoid repetition fatigue. */
+  private playTactileTap(startTime: number, baseFreq: number, gainLevel: number, crispness = 0.09): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    const jitter = 0.96 + Math.random() * 0.08;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq * jitter, startTime);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.42 * jitter, startTime + 0.032);
+
+    g.gain.setValueAtTime(0.0001, startTime);
+    g.gain.linearRampToValueAtTime(gainLevel, startTime + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.042);
+
+    osc.connect(g);
+    this.route(g, 0.08);
+    osc.start(startTime);
+    osc.stop(startTime + 0.048);
+
+    if (this.clickNoiseBuffer && crispness > 0) {
+      const n = ctx.createBufferSource();
+      n.buffer = this.clickNoiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1950 * jitter, startTime);
+      bp.Q.setValueAtTime(1.8, startTime);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(gainLevel * crispness, startTime);
+      ng.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.02);
+      n.connect(bp);
+      bp.connect(ng);
+      this.route(ng, 0.04);
+      n.start(startTime);
+    }
+  }
+
+  /** Gentle frequency glide for airy modal/drawer/focus transitions. */
+  private playBreathSweep(startTime: number, fStart: number, fEnd: number, dur: number, peak: number): void {
+    const ctx = this.ctx;
     if (!ctx) return;
 
     const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1600, startTime);
 
-    // Warm low-pass filter to eliminate harshness
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2200, startTime);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(fStart, startTime);
+    osc.frequency.exponentialRampToValueAtTime(fEnd, startTime + dur);
 
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, startTime);
+    g.gain.setValueAtTime(0.0001, startTime);
+    g.gain.linearRampToValueAtTime(peak, startTime + dur * 0.28);
+    g.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
 
-    const actualVolume = peakGain * this.volume;
-
-    // Smooth ADSR Envelope (never target 0, always 0.0001 for Web Audio API safety)
-    gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(actualVolume, startTime + 0.02); // Gentle soft attack
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration); // Smooth organic decay
-
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-
+    osc.connect(lp);
+    lp.connect(g);
+    this.route(g, 0.32);
     osc.start(startTime);
-    osc.stop(startTime + duration + 0.01);
+    osc.stop(startTime + dur + 0.04);
   }
 
   /**
-   * Plays a distinct, calm, and soothing sound effect
+   * Plays a studio-refined, calm, cohesive sound effect.
    */
   public playChime(type: SoundEffectType | string = 'complete'): void {
     if (!this.enabled || this.volume <= 0) return;
@@ -121,314 +284,187 @@ class CalmAudioEngine {
 
     const now = ctx.currentTime;
 
-    // Suppress generic click if a rich, meaningful chime just played in the same cycle
     if (type === 'click') {
-      if (now - this.lastRichSoundTime < 0.08) {
-        return;
-      }
+      if (now - this.lastRichSoundTime < 0.09) return;
     } else {
       this.lastRichSoundTime = now;
     }
 
-    // Throttle micro sounds (prevent auditory fatigue on rapid clicking)
-    const minInterval = type === 'tab_switch' || type === 'click' ? 0.04 : 0.03;
+    const minInterval = type === 'tab_switch' || type === 'click' ? 0.045 : 0.035;
     if (this.lastPlayTime[type] && now - this.lastPlayTime[type] < minInterval) {
       return;
     }
     this.lastPlayTime[type] = now;
 
     switch (type) {
-      // 1. Task Completed / Checked: Warm Celesta Chord (C5 -> E5 -> G5 -> C6)
+      // Task Complete / Streak: Warm kalimba-bell Fmaj9 lift
       case 'complete':
       case 'streak': {
-        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
-        notes.forEach((freq, idx) => {
-          this.playTone(freq, now + idx * 0.065, 0.75, 0.24, 'sine');
+        const chord = [349.23, 523.25, 659.25, 783.99]; // F4, C5, E5, G5
+        chord.forEach((f, i) => {
+          this.playBell(f, now + i * 0.068, 1.05, 0.14 - i * 0.01, {
+            wet: 0.58,
+            harmonicRatio: 3.0,
+            harmonicGain: 0.1,
+            cutoff: 2600,
+          });
         });
         break;
       }
 
-      // 2. Uncheck / Reactivate: Gentle subtle wooden marimba tap
+      // Uncheck: Soft felt-muted descending fifth
       case 'uncheck': {
-        this.playTone(440.0, now, 0.14, 0.2, 'triangle');
-        this.playTone(330.0, now + 0.04, 0.16, 0.14, 'sine');
+        this.playBell(415.3, now, 0.18, 0.11, { wet: 0.16, harmonicGain: 0.08, cutoff: 1400, attack: 0.006 });
+        this.playBell(311.13, now + 0.045, 0.22, 0.09, { wet: 0.18, harmonicGain: 0.05, cutoff: 1100, attack: 0.006 });
         break;
       }
 
-      // 3. Add Item / Save Block: Soft tactile bubble pop
+      // Add Item / Save Block: Warm ceramic rising marimba pop
       case 'add': {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(340, now);
-        osc.frequency.exponentialRampToValueAtTime(680, now + 0.08);
-
-        const vol = 0.26 * this.volume;
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(vol, now + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.15);
+        this.playBreathSweep(now, 360, 620, 0.12, 0.13);
+        this.playBell(587.33, now + 0.03, 0.24, 0.09, { wet: 0.24, harmonicGain: 0.09, cutoff: 2000 });
         break;
       }
 
-      // 4. Delete Item: Soft descending warm note
+      // Delete Item: Cushioned soft two-note settle
       case 'delete': {
-        this.playTone(523.25, now, 0.14, 0.2, 'sine');
-        this.playTone(392.0, now + 0.06, 0.22, 0.15, 'sine');
+        this.playBell(392.0, now, 0.16, 0.1, { wet: 0.2, harmonicGain: 0.06, cutoff: 1300 });
+        this.playBell(293.66, now + 0.055, 0.24, 0.09, { wet: 0.25, harmonicGain: 0.04, cutoff: 1000 });
         break;
       }
 
-      // 5. Prayer / Mindfulness: Tibetan Zen Bowl Resonance (432Hz harmonic)
+      // Prayer / Mindfulness: Resonant harmonic singing bowl
       case 'praying': {
-        this.playTone(432.0, now, 2.2, 0.25, 'sine');
-        this.playTone(216.0, now, 2.2, 0.15, 'sine');
-        this.playTone(864.0, now + 0.02, 1.8, 0.08, 'sine');
+        this.playBell(216.0, now, 2.8, 0.14, { wet: 0.85, harmonicRatio: 2.756, harmonicGain: 0.14, cutoff: 1600, attack: 0.06 });
+        this.playBell(432.0, now + 0.02, 2.4, 0.11, { wet: 0.82, harmonicRatio: 2.0, harmonicGain: 0.12, cutoff: 1900, attack: 0.05 });
         break;
       }
 
-      // 6. Rest / Coffee Pause: Relaxing warm tea bell
+      // Rest / Coffee Pause: Serene warm fifth
       case 'rest':
       case 'pause': {
-        this.playTone(440.0, now, 0.8, 0.18, 'sine');
-        this.playTone(659.25, now + 0.09, 0.9, 0.16, 'sine');
+        this.playBell(392.0, now, 0.9, 0.11, { wet: 0.55, harmonicGain: 0.1, cutoff: 1900, attack: 0.025 });
+        this.playBell(587.33, now + 0.09, 1.1, 0.1, { wet: 0.62, harmonicGain: 0.09, cutoff: 2000, attack: 0.025 });
         break;
       }
 
-      // 7. Sport / Walking: Refreshing brisk tone
+      // Sport / Walk: Crisp energizing fifth lift
       case 'sport':
       case 'walking': {
-        this.playTone(587.33, now, 0.35, 0.18, 'sine');
-        this.playTone(880.0, now + 0.07, 0.5, 0.15, 'sine');
+        this.playBell(523.25, now, 0.38, 0.12, { wet: 0.35, cutoff: 2400 });
+        this.playBell(783.99, now + 0.075, 0.55, 0.11, { wet: 0.42, cutoff: 2600 });
         break;
       }
 
-      // 8. Meal: Cozy soft chime
+      // Meal: Cozy warm gentle chime
       case 'repas': {
-        this.playTone(493.88, now, 0.5, 0.16, 'sine');
-        this.playTone(659.25, now + 0.08, 0.6, 0.14, 'sine');
+        this.playBell(440.0, now, 0.52, 0.1, { wet: 0.42, cutoff: 1800 });
+        this.playBell(659.25, now + 0.08, 0.68, 0.09, { wet: 0.48, cutoff: 2000 });
         break;
       }
 
-      // 9. Sleep: Ambient deep lullaby wave
+      // Sleep: Deep soothing night harmonic
       case 'sleeping': {
-        this.playTone(220.0, now, 1.6, 0.2, 'sine');
-        this.playTone(329.63, now + 0.1, 1.4, 0.12, 'sine');
+        this.playBell(196.0, now, 2.1, 0.12, { wet: 0.85, harmonicGain: 0.08, cutoff: 950, attack: 0.08 });
+        this.playBell(293.66, now + 0.14, 1.9, 0.08, { wet: 0.82, harmonicGain: 0.06, cutoff: 1100, attack: 0.08 });
         break;
       }
 
-      // 10. Click / Drag / Snap: Luxury Haptic Tactile Tap (Crisp Bandpass Noise + Micro Sine Drop)
-      case 'click':
-      case 'drag':
+      // UI Click / Drag / Camera Snap: Luxury ceramic-wood tactile micro tap
+      case 'click': {
+        this.playTactileTap(now, 740, 0.12, 0.24);
+        break;
+      }
+      case 'drag': {
+        this.playTactileTap(now, 520, 0.09, 0.12);
+        break;
+      }
       case 'camera_snap': {
-        const bufferSize = Math.floor(ctx.sampleRate * 0.035);
-        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          data[i] = Math.random() * 2 - 1;
-        }
-
-        const noise = ctx.createBufferSource();
-        noise.buffer = buffer;
-
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(2600, now);
-        filter.Q.setValueAtTime(2.2, now);
-
-        const gain = ctx.createGain();
-        const clickVol = 0.28 * this.volume;
-        gain.gain.setValueAtTime(clickVol, now);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
-
-        noise.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-        noise.start(now);
-
-        // Gentle sub-transient for warm tactile body (1100Hz -> 380Hz)
-        const osc = ctx.createOscillator();
-        const oscGain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(1100, now);
-        osc.frequency.exponentialRampToValueAtTime(380, now + 0.03);
-
-        const subVol = 0.16 * this.volume;
-        oscGain.gain.setValueAtTime(subVol, now);
-        oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
-
-        osc.connect(oscGain);
-        oscGain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.035);
+        this.playTactileTap(now, 660, 0.1, 0.18);
+        this.playBreathSweep(now, 420, 660, 0.09, 0.045);
         break;
       }
 
-      // 11. Tab Switch: Ultra-light tactile iOS-style haptic tap
+      // Tab Switch: Whisper-soft brushed-glass tick
       case 'tab_switch': {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        const filter = ctx.createBiquadFilter();
-
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(800, now);
-        osc.frequency.exponentialRampToValueAtTime(400, now + 0.035);
-
-        filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(1400, now);
-        filter.Q.setValueAtTime(1.5, now);
-
-        const vol = 0.08 * this.volume;
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(vol, now + 0.005);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
-
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.04);
+        this.playTactileTap(now, 920, 0.075, 0.16);
         break;
       }
 
-      // 12. Modal Open: Airy whoosh ascending sweep
+      // Modal Open / Close: Delicate harmonic air glide
       case 'modal_open': {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(440, now);
-        osc.frequency.exponentialRampToValueAtTime(920, now + 0.14);
-
-        const vol = 0.12 * this.volume;
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(vol, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.16);
+        this.playBreathSweep(now, 340, 620, 0.16, 0.08);
+        this.playBell(659.25, now + 0.05, 0.34, 0.05, { wet: 0.45, cutoff: 2100 });
         break;
       }
-
-      // 13. Modal Close: Soft dismissing sweep
       case 'modal_close': {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(800, now);
-        osc.frequency.exponentialRampToValueAtTime(360, now + 0.12);
-
-        const vol = 0.1 * this.volume;
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(vol, now + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.14);
+        this.playBreathSweep(now, 580, 310, 0.14, 0.065);
         break;
       }
 
-      // 14. Theme Toggle: Dual frequency slide
+      // Theme Toggle: Silky dual chime
       case 'theme_toggle': {
-        this.playTone(523.25, now, 0.09, 0.12, 'sine');
-        this.playTone(783.99, now + 0.05, 0.12, 0.14, 'sine');
+        this.playBell(493.88, now, 0.22, 0.08, { wet: 0.3, cutoff: 2000 });
+        this.playBell(739.99, now + 0.055, 0.3, 0.09, { wet: 0.38, cutoff: 2200 });
         break;
       }
 
-      // 15. Focus Session Finished: Rich celebratory chime
-      case 'focus_finish': {
-        const chord = [523.25, 659.25, 783.99, 1046.5];
-        chord.forEach((freq, idx) => {
-          this.playTone(freq, now + idx * 0.1, 1.4, 0.22, 'sine');
-        });
-        break;
-      }
-
-      // 16. Timer Tick: Subtle tick for focus controls
-      case 'timer_tick': {
-        this.playTone(600, now, 0.03, 0.06, 'triangle');
-        break;
-      }
-
-      // 17. Toast Success: Bright, reassuring double-tone
-      case 'toast_success': {
-        this.playTone(659.25, now, 0.18, 0.14, 'sine');
-        this.playTone(880.0, now + 0.08, 0.26, 0.16, 'sine');
-        break;
-      }
-
-      // 18. Toast Warning: Advisory double pulse
-      case 'toast_warning': {
-        this.playTone(550.0, now, 0.08, 0.14, 'triangle');
-        this.playTone(550.0, now + 0.08, 0.09, 0.14, 'triangle');
-        break;
-      }
-
-      // 19. Toast Error: Gentle cushioned descending tone
-      case 'toast_error': {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(380, now);
-        osc.frequency.exponentialRampToValueAtTime(240, now + 0.2);
-
-        const vol = 0.14 * this.volume;
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(vol, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.23);
-        break;
-      }
-
-      // 20. Simulator High Achievement (Mention Très Bien)
+      // Focus Session Complete: Studio Cmaj9 warm resonance fanfare
+      case 'focus_finish':
       case 'simulator_celebrate': {
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        notes.forEach((freq, idx) => {
-          this.playTone(freq, now + idx * 0.06, 0.8, 0.2, 'sine');
+        const chord = [261.63, 392.0, 523.25, 659.25, 783.99, 987.77]; // C4, G4, C5, E5, G5, B5
+        chord.forEach((f, idx) => {
+          this.playBell(f, now + idx * 0.09, 1.85, 0.12 - idx * 0.008, {
+            wet: 0.78,
+            harmonicRatio: 2.0,
+            harmonicGain: 0.15,
+            cutoff: 3000,
+            attack: 0.022,
+          });
         });
         break;
       }
 
-      // 21. Alert / Reminder: Soft harmonious 2-tone bell
-      case 'alert': {
-        this.playTone(523.25, now, 0.45, 0.18, 'sine');
-        this.playTone(698.46, now + 0.12, 0.6, 0.16, 'sine');
+      // Timer Tick: Ultra-subtle wooden escapement tick
+      case 'timer_tick': {
+        this.playTactileTap(now, 1080, 0.032, 0.08);
         break;
       }
 
-      // 22. Scheduled Notification Reminder: Crystalline, warm dual chime
+      // Toasts & Alerts
+      case 'toast_success': {
+        this.playBell(587.33, now, 0.34, 0.1, { wet: 0.42, cutoff: 2400 });
+        this.playBell(880.0, now + 0.085, 0.56, 0.11, { wet: 0.5, cutoff: 2600 });
+        break;
+      }
+      case 'toast_warning': {
+        this.playBell(440.0, now, 0.14, 0.09, { wet: 0.2, harmonicRatio: 2.0, harmonicGain: 0.1, cutoff: 1700 });
+        this.playBell(440.0, now + 0.1, 0.18, 0.09, { wet: 0.22, harmonicRatio: 2.0, harmonicGain: 0.1, cutoff: 1700 });
+        break;
+      }
+      case 'toast_error': {
+        this.playBreathSweep(now, 330, 220, 0.22, 0.1);
+        this.playBell(261.63, now + 0.04, 0.28, 0.07, { wet: 0.25, cutoff: 1100 });
+        break;
+      }
+      case 'alert':
       case 'notification': {
-        this.playTone(659.25, now, 0.35, 0.18, 'sine');
-        this.playTone(880.0, now + 0.08, 0.5, 0.2, 'sine');
+        this.playBell(523.25, now, 0.55, 0.11, { wet: 0.55, cutoff: 2300 });
+        this.playBell(783.99, now + 0.12, 0.82, 0.11, { wet: 0.62, cutoff: 2500 });
         break;
       }
 
       default: {
-        this.playTone(523.25, now, 0.4, 0.15, 'sine');
+        this.playBell(523.25, now, 0.42, 0.1, { wet: 0.4 });
         break;
       }
     }
   }
 
-  /**
-   * Initializes global user-gesture auto-unlock and delegates pleasant tactile click feedback
-   * to all interactive buttons, toggles, filter pills, and navigation elements across the whole platform.
-   */
   public initGlobalListeners(): void {
     if (this.isListenersInitialized || typeof window === 'undefined') return;
     this.isListenersInitialized = true;
 
-    // 1. Resume AudioContext on very first user interaction so no audio is blocked by browser autoplay policies
     const unlockAudio = () => {
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
@@ -439,24 +475,18 @@ class CalmAudioEngine {
     window.addEventListener('pointerdown', unlockAudio, { passive: true });
     window.addEventListener('keydown', unlockAudio, { passive: true });
 
-    // 2. Global event delegation for all interactive elements
     window.addEventListener(
       'click',
       (e: MouseEvent) => {
         if (!this.enabled || this.volume <= 0) return;
         const target = e.target as HTMLElement | null;
         if (!target) return;
-
-        // Skip if explicitly marked as silent
         if (target.closest('[data-no-sound="true"]')) return;
 
-        // Detect if clicked element is an interactive button, tab, checkbox, radio, dropdown or clickable item
         const isInteractive = target.closest(
           'button, a[href], summary, [role="button"], [role="tab"], input[type="checkbox"], input[type="radio"], select, .cursor-pointer, .interactive-click'
         );
-
         if (isInteractive) {
-          // Play tactile click (automatically suppressed if a specific richer chime ran in this interaction)
           this.playChime('click');
         }
       },
@@ -467,8 +497,6 @@ class CalmAudioEngine {
 
 export const chimePlayer = new CalmAudioEngine();
 
-// Auto-activate global listeners in browser environment
 if (typeof window !== 'undefined') {
   chimePlayer.initGlobalListeners();
 }
-

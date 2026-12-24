@@ -369,7 +369,7 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
   };
 
   const handleSelectElement = (elementKey: string, zoneId: string) => {
-    chimePlayer.playChime('click');
+    chimePlayer.playChime('camera_snap');
     if (activeSession) {
       if (elementKey === activeSession.elementKey) {
         setIsInspectorOpen((prev) => !prev);
@@ -386,7 +386,7 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
   };
 
   const handleToggleDayNight = () => {
-    chimePlayer.playChime('click');
+    chimePlayer.playChime('theme_toggle');
     updateSanctuary(setSanctuaryDayNight(sanctuary, isNight ? 'day' : 'night'));
   };
 
@@ -399,7 +399,7 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
     const subj = activeLaunch?.subject || selectedSubject || 'general';
     const title = activeLaunch?.title || getLocalizedSubject(subj);
 
-    chimePlayer.playChime('click');
+    chimePlayer.playChime('modal_open');
     advancingPartRef.current = null;
     setActiveSession({
       sessionId: `sanctuary-${Date.now()}`,
@@ -421,7 +421,7 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
 
   const handleTogglePause = () => {
     if (!activeSession) return;
-    chimePlayer.playChime('click');
+    chimePlayer.playChime(activeSession.isPaused ? 'add' : 'pause');
     if (activeSession.isPaused) {
       setActiveSession({
         ...activeSession,
@@ -473,7 +473,7 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
       if (remainingToComplete > 0 && remainingSeconds >= remainingToComplete) {
         triggerElementCelebration(activeSession.elementKey);
       } else {
-        chimePlayer.playChime('complete');
+        chimePlayer.playChime('focus_finish');
       }
 
       onCommitSanctuarySession?.({
@@ -487,7 +487,7 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
         dateKey,
       });
     } else {
-      chimePlayer.playChime('complete');
+      chimePlayer.playChime('focus_finish');
     }
 
     toast.success(
@@ -501,7 +501,7 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
   };
 
   const handleCancelSession = () => {
-    chimePlayer.playChime('uncheck');
+    chimePlayer.playChime('modal_close');
     setActiveSession(null);
     setIsInspectorOpen(false);
   };

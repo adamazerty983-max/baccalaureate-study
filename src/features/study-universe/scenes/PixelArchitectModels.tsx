@@ -88,21 +88,65 @@ const VentVapor: React.FC<{ pos: [number, number, number]; color?: string }> = (
   );
 };
 
-/** Rotating restrained beacon beam for the armored Beacon / Defense Tower. */
+/** Volumetric Fresnel-style GLSL lighthouse beam with soft axial/edge falloff & rotating lens ring. */
 const RotatingBeaconBeam: React.FC<{ pos: [number, number, number]; color: string }> = ({ pos, color }) => {
   const ref = useRef<THREE.Group>(null);
+  const beamMat = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uColor: { value: new THREE.Color(color) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewPos;
+        void main() {
+          vUv = uv;
+          vNormal = normalize(normalMatrix * normal);
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vViewPos = -mv.xyz;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewPos;
+        void main() {
+          // Axial fade from bright lantern source (vUv.y == 1) smoothly to zero at far edge (vUv.y == 0)
+          float axial = pow(clamp(vUv.y, 0.0, 1.0), 1.65);
+          // Soft edge roll-off via Fresnel dot product so beam never looks like a flat triangle
+          vec3 v = normalize(vViewPos);
+          float rim = pow(abs(dot(normalize(vNormal), v)), 1.35);
+          float alpha = axial * rim * 0.42;
+          gl_FragColor = vec4(uColor * (1.2 + axial * 0.8), alpha);
+        }
+      `,
+    });
+  }, [color]);
+
   useFrame(({ clock }) => {
-    if (ref.current) ref.current.rotation.y = clock.getElapsedTime() * 0.85;
+    if (ref.current) ref.current.rotation.y = clock.getElapsedTime() * 0.72;
   });
+
   return (
     <group ref={ref} position={pos}>
-      <mesh position={[0.68, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-        <coneGeometry args={[0.26, 1.25, 8, 1, true]} />
-        <meshBasicMaterial color={color} transparent opacity={0.16} side={THREE.DoubleSide} depthWrite={false} />
+      {/* Dual sweeping volumetric light cones */}
+      <mesh position={[1.15, -0.08, 0]} rotation={[0, 0, Math.PI / 2 - 0.07]} material={beamMat}>
+        <coneGeometry args={[0.48, 2.25, 16, 1, true]} />
       </mesh>
-      <mesh position={[-0.68, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <coneGeometry args={[0.26, 1.25, 8, 1, true]} />
-        <meshBasicMaterial color={color} transparent opacity={0.16} side={THREE.DoubleSide} depthWrite={false} />
+      <mesh position={[-1.15, -0.08, 0]} rotation={[0, 0, -Math.PI / 2 + 0.07]} material={beamMat}>
+        <coneGeometry args={[0.48, 2.25, 16, 1, true]} />
+      </mesh>
+      {/* Internal rotating Fresnel lens ring */}
+      <mesh rotation={[0, 0, 0]}>
+        <torusGeometry args={[0.24, 0.025, 6, 16]} />
+        <meshBasicMaterial color={color} transparent opacity={0.85} />
       </mesh>
     </group>
   );
@@ -437,7 +481,7 @@ const ActiveConstructionFX: React.FC<{ pct: number; isNight: boolean; laserColor
   );
 };
 
-/** Articulated ceramic-and-slate robotic assembly arm (active ONLY while building). */
+/** Precision multi-joint robotic assembly crane with grounded outriggers, hydraulic pistons & weld glow. */
 export const DetailedPixelCrane: React.FC<{
   isNight: boolean;
   isActive: boolean;
@@ -448,36 +492,59 @@ export const DetailedPixelCrane: React.FC<{
   const upperArmRef = useRef<THREE.Group>(null);
   const wristRef = useRef<THREE.Group>(null);
   const laserBeamRef = useRef<THREE.Mesh>(null);
+  const weldFlareRef = useRef<THREE.Mesh>(null);
+  const strobeRef = useRef<THREE.Mesh>(null);
   const tex = useMemo(() => getPixelTextureSet(), []);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (turretRef.current) {
-      turretRef.current.rotation.y = isActive ? -0.68 + Math.sin(t * 0.58) * 0.3 : -0.75;
+      turretRef.current.rotation.y = isActive ? -0.68 + Math.sin(t * 0.48) * 0.32 : -0.75;
     }
     if (lowerArmRef.current) {
-      lowerArmRef.current.rotation.z = isActive ? -0.26 + Math.sin(t * 0.85) * 0.07 : -0.2;
+      lowerArmRef.current.rotation.z = isActive ? -0.24 + Math.sin(t * 0.72) * 0.065 : -0.2;
     }
     if (upperArmRef.current) {
-      upperArmRef.current.rotation.z = isActive ? -0.72 + Math.cos(t * 0.9) * 0.1 : -0.82;
+      upperArmRef.current.rotation.z = isActive ? -0.74 + Math.cos(t * 0.8) * 0.095 : -0.82;
     }
     if (wristRef.current) {
-      wristRef.current.rotation.z = isActive ? -0.5 + Math.sin(t * 1.25) * 0.12 : -0.55;
+      wristRef.current.rotation.z = isActive ? -0.5 + Math.sin(t * 1.15) * 0.1 : -0.55;
     }
     if (laserBeamRef.current) {
       laserBeamRef.current.visible = isActive;
-      const pulse = 0.88 + Math.sin(t * 8) * 0.16;
+      const pulse = 0.84 + Math.sin(t * 10) * 0.2;
       laserBeamRef.current.scale.set(pulse, 1, pulse);
+    }
+    if (weldFlareRef.current) {
+      weldFlareRef.current.visible = isActive;
+      const fScale = 0.7 + Math.abs(Math.sin(t * 15)) * 0.75;
+      weldFlareRef.current.scale.setScalar(fScale);
+    }
+    if (strobeRef.current) {
+      strobeRef.current.visible = isActive && Math.sin(t * 6.5) > 0;
     }
   });
 
   return (
     <group position={[-0.95, 0.08, 0.86]} scale={1.12}>
+      {/* Grounded armored octagonal pedestal + 4 hydraulic outrigger stabilizer legs */}
       <mesh position={[0, 0.07, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.32, 0.38, 0.14, 8]} />
-        <meshStandardMaterial color={DARK_ALLOY} roughness={0.48} metalness={0.72} flatShading />
+        <meshStandardMaterial color={DARK_ALLOY} roughness={0.46} metalness={0.74} flatShading />
       </mesh>
-      <mesh position={[0, 0.15, 0]} castShadow>
+      {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((a, i) => (
+        <group key={`leg-${i}`} rotation={[0, a + Math.PI / 4, 0]}>
+          <mesh position={[0.38, 0.055, 0]} rotation={[0, 0, -0.35]}>
+            <boxGeometry args={[0.24, 0.06, 0.07]} />
+            <meshStandardMaterial color={SLATE} roughness={0.45} metalness={0.7} />
+          </mesh>
+          <mesh position={[0.48, 0.015, 0]}>
+            <boxGeometry args={[0.1, 0.03, 0.1]} />
+            <meshStandardMaterial color={AMBER} roughness={0.5} metalness={0.3} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.15, 0]}>
         <cylinderGeometry args={[0.26, 0.3, 0.07, 8]} />
         <meshStandardMaterial map={tex.hazardStripe} roughness={0.55} metalness={0.3} />
       </mesh>
@@ -485,61 +552,91 @@ export const DetailedPixelCrane: React.FC<{
       <group ref={turretRef} position={[0, 0.24, 0]}>
         <mesh castShadow>
           <cylinderGeometry args={[0.2, 0.22, 0.15, 8]} />
-          <meshStandardMaterial color={CERAMIC} roughness={0.46} metalness={0.28} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.44} metalness={0.28} />
         </mesh>
         <mesh position={[0, 0.035, 0]}>
           <cylinderGeometry args={[0.21, 0.21, 0.03, 8]} />
           <meshStandardMaterial
             color={isActive ? CYAN_GLOW : '#59687a'}
             emissive={isActive ? CYAN_GLOW : '#000000'}
-            emissiveIntensity={isActive ? 0.85 : 0}
+            emissiveIntensity={isActive ? 0.95 : 0}
           />
+        </mesh>
+        {/* Flashing amber safety strobe on turret rear */}
+        <mesh ref={strobeRef} position={[-0.18, 0.16, 0]}>
+          <sphereGeometry args={[0.045, 6, 6]} />
+          <meshBasicMaterial color={AMBER_GLOW} />
         </mesh>
 
         <group ref={lowerArmRef} position={[0, 0.1, 0]}>
-          <mesh position={[0, 0.42, 0]} castShadow>
-            <boxGeometry args={[0.15, 0.84, 0.15]} />
-            <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.28} />
+          <mesh position={[0, 0.44, 0]} castShadow>
+            <boxGeometry args={[0.15, 0.88, 0.15]} />
+            <meshStandardMaterial color={AMBER} roughness={0.46} metalness={0.3} />
           </mesh>
-          <mesh position={[0, 0.42, 0]}>
-            <boxGeometry args={[0.18, 0.52, 0.09]} />
-            <meshStandardMaterial color={CERAMIC} roughness={0.46} metalness={0.22} />
+          <mesh position={[0, 0.44, 0]}>
+            <boxGeometry args={[0.18, 0.54, 0.09]} />
+            <meshStandardMaterial color={CERAMIC} roughness={0.44} metalness={0.25} />
           </mesh>
-          <mesh position={[-0.13, 0.17, 0]} castShadow>
-            <boxGeometry args={[0.18, 0.22, 0.2]} />
-            <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.72} />
+          {/* Twin hydraulic lift pistons */}
+          <mesh position={[0.13, 0.28, 0.05]} rotation={[0, 0, 0.12]}>
+            <cylinderGeometry args={[0.022, 0.028, 0.52, 6]} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.28} metalness={0.85} />
+          </mesh>
+          <mesh position={[0.13, 0.28, -0.05]} rotation={[0, 0, 0.12]}>
+            <cylinderGeometry args={[0.022, 0.028, 0.52, 6]} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.28} metalness={0.85} />
+          </mesh>
+          <mesh position={[-0.14, 0.18, 0]}>
+            <boxGeometry args={[0.2, 0.24, 0.22]} />
+            <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.74} />
           </mesh>
 
-          <group position={[0, 0.84, 0]}>
-            <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.11, 0.11, 0.22, 8]} />
-              <meshStandardMaterial color={DARK_ALLOY} roughness={0.42} metalness={0.78} />
+          <group position={[0, 0.86, 0]}>
+            <mesh rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.12, 0.12, 0.24, 8]} />
+              <meshStandardMaterial color={DARK_ALLOY} roughness={0.4} metalness={0.8} />
             </mesh>
             <group ref={upperArmRef}>
               <mesh position={[0, 0.44, 0]} castShadow>
-                <boxGeometry args={[0.13, 0.88, 0.13]} />
-                <meshStandardMaterial color={CERAMIC} roughness={0.46} metalness={0.26} />
+                <boxGeometry args={[0.125, 0.88, 0.125]} />
+                <meshStandardMaterial color={CERAMIC} roughness={0.44} metalness={0.28} />
               </mesh>
               <mesh position={[0, 0.44, 0]}>
-                <boxGeometry args={[0.15, 0.46, 0.065]} />
-                <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.28} />
+                <boxGeometry args={[0.145, 0.46, 0.065]} />
+                <meshStandardMaterial color={AMBER} roughness={0.46} metalness={0.3} />
+              </mesh>
+              <mesh position={[-0.11, 0.26, 0]} rotation={[0, 0, -0.14]}>
+                <cylinderGeometry args={[0.018, 0.024, 0.48, 6]} />
+                <meshStandardMaterial color="#cbd5e1" roughness={0.26} metalness={0.85} />
               </mesh>
               <group ref={wristRef} position={[0, 0.9, 0]}>
-                <mesh castShadow>
+                <mesh>
                   <boxGeometry args={[0.16, 0.14, 0.16]} />
-                  <meshStandardMaterial color={DARK_ALLOY} roughness={0.45} metalness={0.75} />
+                  <meshStandardMaterial color={DARK_ALLOY} roughness={0.44} metalness={0.76} />
                 </mesh>
+                {/* 3-prong precision plasma gripper head */}
+                {[-0.06, 0.06].map((gz, gi) => (
+                  <mesh key={gi} position={[0.1, -0.05, gz]} rotation={[0, 0, -0.3]}>
+                    <boxGeometry args={[0.12, 0.035, 0.03]} />
+                    <meshStandardMaterial color={AMBER} roughness={0.46} metalness={0.4} />
+                  </mesh>
+                ))}
                 <mesh position={[0, 0.09, 0]}>
-                  <boxGeometry args={[0.1, 0.08, 0.1]} />
+                  <boxGeometry args={[0.1, 0.075, 0.1]} />
                   <meshStandardMaterial
                     color={laserColor}
                     emissive={laserColor}
-                    emissiveIntensity={isNight ? 1.1 : 0.65}
+                    emissiveIntensity={isNight ? 1.25 : 0.75}
                   />
                 </mesh>
+                {/* Smooth volumetric welding beam + pulsing contact flare */}
                 <mesh ref={laserBeamRef} position={[0.24, -0.56, 0]} rotation={[0, 0, 0.35]}>
-                  <cylinderGeometry args={[0.022, 0.13, 1.12, 8]} />
-                  <meshBasicMaterial color={laserColor} transparent opacity={0.45} depthWrite={false} />
+                  <cylinderGeometry args={[0.02, 0.14, 1.12, 8]} />
+                  <meshBasicMaterial color={laserColor} transparent opacity={0.42} blending={THREE.AdditiveBlending} depthWrite={false} />
+                </mesh>
+                <mesh ref={weldFlareRef} position={[0.43, -1.06, 0]}>
+                  <octahedronGeometry args={[0.11, 0]} />
+                  <meshBasicMaterial color="#ffffff" transparent opacity={0.9} blending={THREE.AdditiveBlending} depthWrite={false} />
                 </mesh>
               </group>
             </group>
