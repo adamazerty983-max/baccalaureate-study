@@ -13,6 +13,7 @@ import type { UniverseGraphicsPreset } from '../types';
 import { getSanctuaryElementProgress, getSanctuaryElementStatus } from '../sanctuaryProgression';
 import { PixelArchitectElement } from './PixelArchitectModels';
 import { getPixelTextureSet } from './PixelTextures';
+import { RealisticWater } from './RealisticWater';
 import { SkyEnvironment360 } from './SkyEnvironment360';
 import { LivingColony } from './LivingColony';
 
@@ -817,35 +818,31 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
           </mesh>
         </group>
 
-        {/* Contained Recessed Water / Energy Canal bordered by faceted stone retaining banks */}
-        <group position={[0.85, 0.21, 1.55]}>
-          <mesh position={[0, -0.02, 0]} receiveShadow>
-            <boxGeometry args={[1.18, 0.08, 9.6]} />
-            <meshStandardMaterial
-              map={channelTex}
-              roughness={biome === 'volcanic' ? 0.45 : 0.2}
-              metalness={biome === 'volcanic' ? 0.1 : 0.3}
-              color={biome === 'volcanic' ? '#c95322' : biome === 'crystal' ? '#6d50b0' : '#2f7f99'}
-              emissive={biome === 'volcanic' ? '#b84214' : biome === 'crystal' ? '#583d99' : '#1b5f78'}
-              emissiveIntensity={biome === 'volcanic' ? 0.55 : 0.48}
-            />
+        {/* Contained Realistic Flowing River / Energy Canal bordered by masonry retaining banks */}
+        <group position={[0.85, 0.23, 1.55]}>
+          <RealisticWater
+            biome={biome}
+            isNight={isNight}
+            length={9.6}
+            width={1.24}
+            reducedMotion={reducedMotion}
+          />
+          {/* Beveled stone retaining walls & coping curbs keeping water strictly bounded */}
+          <mesh position={[-0.69, 0.025, 0]} receiveShadow castShadow>
+            <boxGeometry args={[0.16, 0.14, 9.88]} />
+            <meshStandardMaterial color={bc.rockDark} roughness={0.86} flatShading />
           </mesh>
-          {/* Retaining stone curbs keeping water strictly bounded */}
-          <mesh position={[-0.64, 0.03, 0]} receiveShadow>
-            <boxGeometry args={[0.14, 0.09, 9.8]} />
-            <meshStandardMaterial color={bc.rockDark} roughness={0.88} flatShading />
+          <mesh position={[0.69, 0.025, 0]} receiveShadow castShadow>
+            <boxGeometry args={[0.16, 0.14, 9.88]} />
+            <meshStandardMaterial color={bc.rockDark} roughness={0.86} flatShading />
           </mesh>
-          <mesh position={[0.64, 0.03, 0]} receiveShadow>
-            <boxGeometry args={[0.14, 0.09, 9.8]} />
-            <meshStandardMaterial color={bc.rockDark} roughness={0.88} flatShading />
+          <mesh position={[0, 0.025, 4.86]} receiveShadow castShadow>
+            <boxGeometry args={[1.54, 0.14, 0.18]} />
+            <meshStandardMaterial color={bc.rockDark} roughness={0.86} flatShading />
           </mesh>
-          <mesh position={[0, 0.03, 4.86]} receiveShadow>
-            <boxGeometry args={[1.42, 0.09, 0.16]} />
-            <meshStandardMaterial color={bc.rockDark} roughness={0.88} flatShading />
-          </mesh>
-          <mesh position={[0, 0.03, -4.86]} receiveShadow>
-            <boxGeometry args={[1.42, 0.09, 0.16]} />
-            <meshStandardMaterial color={bc.rockDark} roughness={0.88} flatShading />
+          <mesh position={[0, 0.025, -4.86]} receiveShadow castShadow>
+            <boxGeometry args={[1.54, 0.14, 0.18]} />
+            <meshStandardMaterial color={bc.rockDark} roughness={0.86} flatShading />
           </mesh>
         </group>
 
@@ -963,6 +960,14 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
             <group
               key={key}
               position={position}
+              onPointerOver={(e) => {
+                if (isLocked) return;
+                e.stopPropagation();
+                document.body.style.cursor = 'pointer';
+              }}
+              onPointerOut={() => {
+                document.body.style.cursor = '';
+              }}
               onClick={(e) => {
                 e.stopPropagation();
                 if (!isLocked) onSelectElement(key, zoneId);

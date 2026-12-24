@@ -97,7 +97,7 @@ export const SanctuaryCanvas = forwardRef<CozyVoxelSceneHandle, SanctuaryCanvasP
 
   return (
     <SanctuaryErrorBoundary key={world.id} language={language}>
-      <div className="relative w-full h-full overflow-hidden">
+      <div className="relative w-full h-full overflow-hidden cursor-grab active:cursor-grabbing">
         <Canvas
           key={`${graphicsPreset}`}
           className="w-full h-full block"
