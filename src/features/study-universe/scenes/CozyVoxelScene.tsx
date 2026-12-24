@@ -2,9 +2,6 @@ import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } fr
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPixelatedPass } from 'three/examples/jsm/postprocessing/RenderPixelatedPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { getWorldZones, getZoneElements } from '../sanctuaryCatalog';
 import type {
@@ -12,6 +9,7 @@ import type {
   SanctuaryState,
   SanctuaryWorldDefinition,
 } from '../sanctuaryTypes';
+import type { UniverseGraphicsPreset } from '../types';
 import { getSanctuaryElementProgress, getSanctuaryElementStatus } from '../sanctuaryProgression';
 import { PixelArchitectElement } from './PixelArchitectModels';
 import { getPixelTextureSet } from './PixelTextures';
@@ -29,6 +27,7 @@ interface CozyVoxelSceneProps {
   world: SanctuaryWorldDefinition;
   sanctuary: SanctuaryState;
   language: SanctuaryLanguage;
+  graphicsPreset?: UniverseGraphicsPreset;
   selectedElementKey?: string;
   activeBuildElementKey?: string;
   liveAddedSeconds?: number;
@@ -74,288 +73,256 @@ export function getPlotPosition(
   return slots[siteIndex % slots.length];
 }
 
-const PixelPostProcessing: React.FC = () => {
-  const { gl, scene, camera, size } = useThree();
-
-  const pipeline = useMemo(() => {
-    const composer = new EffectComposer(gl);
-    // Razor-clean miniature diorama pass: crisp subtle pixel bevels without muddy jagged lines
-    const pixelSize = Math.max(1, Math.round(gl.getPixelRatio()));
-    const pixelPass = new RenderPixelatedPass(pixelSize, scene, camera, {
-      normalEdgeStrength: 0.14,
-      depthEdgeStrength: 0.24,
-    });
-    const outputPass = new OutputPass();
-    composer.addPass(pixelPass);
-    composer.addPass(outputPass);
-    return { composer, pixelPass, outputPass };
-  }, [gl, scene, camera]);
-
-  useEffect(() => {
-    pipeline.composer.setSize(size.width, size.height);
-    pipeline.pixelPass.setPixelSize(Math.max(1, Math.round(gl.getPixelRatio())));
-  }, [pipeline, size.width, size.height, gl]);
-
-  useEffect(() => {
-    return () => {
-      pipeline.pixelPass.dispose();
-      pipeline.outputPass.dispose();
-      pipeline.composer.dispose();
-    };
-  }, [pipeline]);
-
-  useFrame(() => {
-    pipeline.composer.render();
-  }, 1);
-
-  return null;
-};
-
-/** Stylized smooth-faceted diorama boulder with crisp highlight face (Color Land / Tropical Island). */
-const CoastalRock: React.FC<{
-  pos: [number, number, number];
-  scale?: number;
-  color?: string;
-}> = ({ pos, scale = 1, color = '#a3aeb8' }) => (
-  <group position={pos} scale={scale}>
-    <mesh position={[0, 0.22, 0]} castShadow receiveShadow rotation={[0.1, 0.6, 0.08]}>
-      <dodecahedronGeometry args={[0.32, 0]} />
-      <meshLambertMaterial color={color} flatShading />
-    </mesh>
-    <mesh position={[0.2, 0.1, 0.14]} castShadow receiveShadow rotation={[0.2, 1.1, 0]}>
-      <dodecahedronGeometry args={[0.18, 0]} />
-      <meshLambertMaterial color={color} flatShading />
-    </mesh>
-  </group>
-);
-
-/** Crisp stylized pine cone tree inspired directly by the user's Color Land / lighthouse reference. */
-const StylizedPineTree: React.FC<{
-  pos: [number, number, number];
-  height?: number;
-  foliageA?: string;
-  foliageB?: string;
-  trunkColor?: string;
-}> = ({
-  pos,
-  height = 1,
-  foliageA = '#3b9ea3',
-  foliageB = '#4dbdb4',
-  trunkColor = '#8c5a38',
-}) => (
-  <group position={pos} scale={height}>
-    <mesh position={[0, 0.18, 0]} castShadow>
-      <cylinderGeometry args={[0.07, 0.09, 0.36, 6]} />
-      <meshLambertMaterial color={trunkColor} />
-    </mesh>
-    <mesh position={[0, 0.56, 0]} castShadow>
-      <coneGeometry args={[0.36, 0.62, 7]} />
-      <meshLambertMaterial color={foliageA} flatShading />
-    </mesh>
-    <mesh position={[0, 0.86, 0]} castShadow>
-      <coneGeometry args={[0.26, 0.48, 7]} />
-      <meshLambertMaterial color={foliageB} flatShading />
-    </mesh>
-  </group>
-);
-
-/** Cozy rounded multi-tier canopy tree inspired by Color Garden & Tropical Island. */
-const StylizedCanopyTree: React.FC<{
-  pos: [number, number, number];
-  scale?: number;
-  leafA?: string;
-  leafB?: string;
-}> = ({ pos, scale = 1, leafA = '#4ac26b', leafB = '#74de7e' }) => (
-  <group position={pos} scale={scale}>
-    <mesh position={[0, 0.24, 0]} castShadow>
-      <cylinderGeometry args={[0.07, 0.1, 0.48, 6]} />
-      <meshLambertMaterial color="#96633e" />
-    </mesh>
-    <mesh position={[0, 0.58, 0]} castShadow>
-      <icosahedronGeometry args={[0.32, 0]} />
-      <meshLambertMaterial color={leafA} flatShading />
-    </mesh>
-    <mesh position={[0.14, 0.72, 0.08]} castShadow>
-      <icosahedronGeometry args={[0.21, 0]} />
-      <meshLambertMaterial color={leafB} flatShading />
-    </mesh>
-    <mesh position={[-0.14, 0.66, -0.06]} castShadow>
-      <icosahedronGeometry args={[0.18, 0]} />
-      <meshLambertMaterial color={leafB} flatShading />
-    </mesh>
-  </group>
-);
-
-/** Miniature flower cluster & grass tuft for rich ground storytelling. */
-const FlowerPatch: React.FC<{ pos: [number, number, number]; petalColor?: string }> = ({
-  pos,
-  petalColor = '#ffffff',
-}) => (
-  <group position={pos}>
-    {[
-      [0, 0],
-      [0.18, 0.12],
-      [-0.14, 0.16],
-    ].map(([fx, fz], i) => (
-      <group key={i} position={[fx, 0.03, fz]}>
-        <mesh>
-          <boxGeometry args={[0.09, 0.04, 0.09]} />
-          <meshBasicMaterial color={petalColor} />
-        </mesh>
-        <mesh position={[0, 0.025, 0]}>
-          <boxGeometry args={[0.04, 0.03, 0.04]} />
-          <meshBasicMaterial color="#fde047" />
-        </mesh>
-      </group>
-    ))}
-  </group>
-);
-
-/** Charming miniature bobbing boat moored at the turquoise waterfront corner (uploaded image!). */
-const WaterfrontBoat: React.FC<{
-  pos: [number, number, number];
-  rotationY?: number;
-  hullColor?: string;
-  trimColor?: string;
-  isRowboat?: boolean;
-}> = ({ pos, rotationY = 0, hullColor = '#ffffff', trimColor = '#f25c54', isRowboat = false }) => {
-  const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const t = clock.getElapsedTime();
-    ref.current.position.y = pos[1] + Math.sin(t * 2.1 + pos[0] * 1.3) * 0.03;
-    ref.current.rotation.z = Math.sin(t * 1.5 + pos[2]) * 0.045;
-  });
-
-  if (isRowboat) {
-    return (
-      <group ref={ref} position={pos} rotation={[0, rotationY, 0]}>
-        <mesh position={[0, 0.06, 0]} castShadow>
-          <boxGeometry args={[0.3, 0.1, 0.68]} />
-          <meshLambertMaterial color="#c88a55" />
-        </mesh>
-        <mesh position={[0, 0.1, 0]}>
-          <boxGeometry args={[0.2, 0.05, 0.48]} />
-          <meshLambertMaterial color="#8f5a30" />
-        </mesh>
-        <mesh position={[0, 0.12, 0]}>
-          <boxGeometry args={[0.24, 0.03, 0.08]} />
-          <meshLambertMaterial color="#e0aa75" />
-        </mesh>
-      </group>
-    );
+function getBiomeColors(biome: string, isNight: boolean) {
+  switch (biome) {
+    case 'desert':
+      return {
+        rockMain: isNight ? '#594233' : '#785a43',
+        rockDark: isNight ? '#38281f' : '#4d392b',
+        rockHighlight: isNight ? '#7a5c45' : '#9c785c',
+        accentGlow: '#e8a23a',
+        foliageA: '#4e6346',
+        foliageB: '#667d56',
+      };
+    case 'snow':
+      return {
+        rockMain: isNight ? '#44586e' : '#647d96',
+        rockDark: isNight ? '#283647' : '#3d5166',
+        rockHighlight: isNight ? '#6e88a3' : '#a7bdd1',
+        accentGlow: '#6cc6eb',
+        foliageA: '#54738a',
+        foliageB: '#9ebad1',
+      };
+    case 'volcanic':
+      return {
+        rockMain: isNight ? '#2e2933' : '#423a47',
+        rockDark: isNight ? '#1a171f' : '#26212b',
+        rockHighlight: isNight ? '#494152' : '#5e5366',
+        accentGlow: '#e66c28',
+        foliageA: '#453430',
+        foliageB: '#6e4934',
+      };
+    case 'crystal':
+      return {
+        rockMain: isNight ? '#3b2f54' : '#504170',
+        rockDark: isNight ? '#231b36' : '#31264a',
+        rockHighlight: isNight ? '#5d4a85' : '#7661a3',
+        accentGlow: '#a67de8',
+        foliageA: '#524078',
+        foliageB: '#7a5cb8',
+      };
+    default:
+      return {
+        rockMain: isNight ? '#445966' : '#58707a',
+        rockDark: isNight ? '#2a3945' : '#374854',
+        rockHighlight: isNight ? '#637c8a' : '#789199',
+        accentGlow: '#43bae8',
+        foliageA: '#35695f',
+        foliageB: '#4f8a77',
+      };
   }
+}
 
-  return (
-    <group ref={ref} position={pos} rotation={[0, rotationY, 0]}>
-      <mesh position={[0, 0.1, 0]} castShadow>
-        <boxGeometry args={[0.48, 0.2, 0.96]} />
-        <meshLambertMaterial color={hullColor} />
-      </mesh>
-      <mesh position={[0, 0.12, 0]}>
-        <boxGeometry args={[0.5, 0.06, 0.98]} />
-        <meshLambertMaterial color={trimColor} />
-      </mesh>
-      <mesh position={[0, 0.3, -0.06]} castShadow>
-        <boxGeometry args={[0.32, 0.24, 0.38]} />
-        <meshLambertMaterial color="#ffffff" />
-      </mesh>
-      <mesh position={[0, 0.34, 0.14]}>
-        <boxGeometry args={[0.24, 0.1, 0.04]} />
-        <meshBasicMaterial color="#38bdf8" />
-      </mesh>
-      <mesh position={[0, 0.46, -0.08]}>
-        <boxGeometry args={[0.1, 0.12, 0.1]} />
-        <meshLambertMaterial color={trimColor} />
-      </mesh>
-    </group>
-  );
-};
+/** Irregular polygonal floating landmass shape (keeps all plot positions comfortably inside!). */
+function createIslandShape(): THREE.Shape {
+  const pts: Array<[number, number]> = [
+    [-7.35, -3.4],
+    [-6.95, -5.85],
+    [-4.6, -7.25],
+    [-1.4, -7.55],
+    [1.8, -7.25],
+    [4.95, -7.0],
+    [7.25, -5.1],
+    [7.65, -2.1],
+    [7.35, 1.3],
+    [7.55, 4.3],
+    [6.1, 6.7],
+    [3.35, 7.15],
+    [-0.1, 7.45],
+    [-3.45, 7.05],
+    [-6.3, 6.45],
+    [-7.45, 3.8],
+    [-7.7, 0.3],
+  ];
+  const shape = new THREE.Shape();
+  shape.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i += 1) {
+    shape.lineTo(pts[i][0], pts[i][1]);
+  }
+  shape.closePath();
+  return shape;
+}
 
-/** Small striped buoy cone floating near the shoreline corner. */
-const ChannelBuoy: React.FC<{ pos: [number, number, number] }> = ({ pos }) => (
-  <group position={pos}>
-    <mesh position={[0, 0.04, 0]}>
-      <cylinderGeometry args={[0.18, 0.22, 0.08, 8]} />
-      <meshLambertMaterial color="#ef4444" />
-    </mesh>
-    <mesh position={[0, 0.16, 0]} castShadow>
-      <coneGeometry args={[0.14, 0.22, 8]} />
-      <meshLambertMaterial color="#ffffff" />
-    </mesh>
-    <mesh position={[0, 0.22, 0]}>
-      <cylinderGeometry args={[0.06, 0.09, 0.08, 8]} />
-      <meshBasicMaterial color="#ef4444" />
-    </mesh>
-  </group>
-);
-
-const FacetedCliffPeak: React.FC<{
+/** Jointed angular geological outcrop slab (replaces cartoonish smooth coneGeometry!). */
+const GeologicalOutcrop: React.FC<{
   pos: [number, number, number];
-  radius: number;
-  height: number;
-  color: string;
+  scale?: [number, number, number];
+  rotY?: number;
+  colorMain: string;
+  colorDark: string;
   hasFlag?: boolean;
-}> = ({ pos, radius, height, color, hasFlag = false }) => (
-  <group position={pos}>
-    <mesh position={[0, height * 0.5, 0]} castShadow receiveShadow>
-      <coneGeometry args={[radius, height, 6]} />
-      <meshLambertMaterial color={color} flatShading />
+}> = ({ pos, scale = [1, 1, 1], rotY = 0, colorMain, colorDark, hasFlag = false }) => (
+  <group position={pos} rotation={[0, rotY, 0]} scale={scale}>
+    {/* Main stepped basalt prism */}
+    <mesh position={[0, 0.9, 0]} castShadow receiveShadow rotation={[0.04, 0.35, -0.06]}>
+      <cylinderGeometry args={[0.62, 1.25, 1.9, 6]} />
+      <meshStandardMaterial color={colorMain} roughness={0.92} metalness={0.04} flatShading />
+    </mesh>
+    {/* Offset fractured shoulder block */}
+    <mesh position={[0.68, 0.55, 0.35]} castShadow receiveShadow rotation={[0.12, 0.9, 0.1]}>
+      <dodecahedronGeometry args={[0.72, 0]} />
+      <meshStandardMaterial color={colorDark} roughness={0.94} metalness={0.04} flatShading />
+    </mesh>
+    {/* Crown ridge cap */}
+    <mesh position={[-0.25, 1.72, -0.1]} castShadow receiveShadow rotation={[-0.08, 0.5, 0.12]}>
+      <dodecahedronGeometry args={[0.48, 0]} />
+      <meshStandardMaterial color={colorMain} roughness={0.9} metalness={0.04} flatShading />
     </mesh>
     {hasFlag && (
-      <group position={[0, height, 0]}>
-        <mesh position={[0, 0.32, 0]}>
-          <boxGeometry args={[0.05, 0.64, 0.05]} />
-          <meshLambertMaterial color="#f8fafc" />
+      <group position={[-0.22, 2.08, -0.1]}>
+        <mesh position={[0, 0.42, 0]} castShadow>
+          <cylinderGeometry args={[0.03, 0.04, 0.84, 6]} />
+          <meshStandardMaterial color="#cbd5e1" roughness={0.4} metalness={0.65} />
         </mesh>
-        <mesh position={[0.16, 0.52, 0]}>
-          <boxGeometry args={[0.28, 0.16, 0.04]} />
-          <meshBasicMaterial color="#f25c54" />
+        <mesh position={[0.18, 0.68, 0]}>
+          <boxGeometry args={[0.32, 0.16, 0.025]} />
+          <meshStandardMaterial color="#d99536" roughness={0.55} />
         </mesh>
       </group>
     )}
   </group>
 );
 
-const PerimeterLantern: React.FC<{ pos: [number, number, number]; isNight: boolean }> = ({ pos, isNight }) => (
-  <group position={pos}>
-    <mesh position={[0, 0.36, 0]} castShadow>
-      <boxGeometry args={[0.06, 0.72, 0.06]} />
-      <meshLambertMaterial color="#475569" />
+/** Grounded cluster of faceted rocks around perimeter edges. */
+const RockCluster: React.FC<{
+  pos: [number, number, number];
+  scale?: number;
+  color: string;
+}> = ({ pos, scale = 1, color }) => (
+  <group position={pos} scale={scale}>
+    <mesh position={[0, 0.16, 0]} castShadow receiveShadow rotation={[0.15, 0.5, 0.08]}>
+      <dodecahedronGeometry args={[0.32, 0]} />
+      <meshStandardMaterial color={color} roughness={0.93} flatShading />
     </mesh>
-    <mesh position={[0, 0.74, 0]}>
-      <boxGeometry args={[0.14, 0.14, 0.14]} />
-      <meshBasicMaterial color={isNight ? '#fbbf24' : '#e2e8f0'} />
+    <mesh position={[0.24, 0.09, 0.16]} castShadow receiveShadow rotation={[0.2, 1.2, -0.1]}>
+      <dodecahedronGeometry args={[0.18, 0]} />
+      <meshStandardMaterial color={color} roughness={0.95} flatShading />
     </mesh>
   </group>
 );
 
-/** Lightweight Baccalaureate Honor Obelisk lighting up a crystal gem per unlocked milestone. */
+/** Desaturated, refined low-poly conifer cluster fitting the sci-fi terraformed palette. */
+const TerraformedPine: React.FC<{
+  pos: [number, number, number];
+  scale?: number;
+  foliageA: string;
+  foliageB: string;
+}> = ({ pos, scale = 1, foliageA, foliageB }) => (
+  <group position={pos} scale={scale}>
+    <mesh position={[0, 0.18, 0]} castShadow>
+      <cylinderGeometry args={[0.055, 0.08, 0.36, 6]} />
+      <meshStandardMaterial color="#4a3e35" roughness={0.92} />
+    </mesh>
+    <mesh position={[0, 0.52, 0]} castShadow receiveShadow rotation={[0, 0.4, 0]}>
+      <cylinderGeometry args={[0.12, 0.34, 0.44, 6]} />
+      <meshStandardMaterial color={foliageA} roughness={0.86} flatShading />
+    </mesh>
+    <mesh position={[0, 0.84, 0]} castShadow receiveShadow rotation={[0, 1.1, 0]}>
+      <cylinderGeometry args={[0.02, 0.25, 0.42, 6]} />
+      <meshStandardMaterial color={foliageB} roughness={0.84} flatShading />
+    </mesh>
+  </group>
+);
+
+/** Compact mineral crystal formation (desaturated sci-fi accent). */
+const MineralSpire: React.FC<{
+  pos: [number, number, number];
+  scale?: number;
+  color: string;
+}> = ({ pos, scale = 1, color }) => (
+  <group position={pos} scale={scale}>
+    <mesh position={[0, 0.26, 0]} rotation={[0.12, 0.3, -0.08]} castShadow>
+      <octahedronGeometry args={[0.2, 0]} />
+      <meshStandardMaterial
+        color={color}
+        emissive={color}
+        emissiveIntensity={0.28}
+        roughness={0.28}
+        metalness={0.22}
+        flatShading
+      />
+    </mesh>
+    <mesh position={[0.16, 0.16, 0.1]} rotation={[-0.2, 0.8, 0.25]}>
+      <octahedronGeometry args={[0.13, 0]} />
+      <meshStandardMaterial
+        color={color}
+        emissive={color}
+        emissiveIntensity={0.22}
+        roughness={0.32}
+        metalness={0.18}
+        flatShading
+      />
+    </mesh>
+  </group>
+);
+
+/** Restrained architectural perimeter beacon bollard. */
+const PerimeterBeacon: React.FC<{
+  pos: [number, number, number];
+  isNight: boolean;
+  accentColor: string;
+}> = ({ pos, isNight, accentColor }) => (
+  <group position={pos}>
+    <mesh position={[0, 0.24, 0]} castShadow>
+      <cylinderGeometry args={[0.04, 0.06, 0.48, 6]} />
+      <meshStandardMaterial color="#364252" roughness={0.45} metalness={0.7} />
+    </mesh>
+    <mesh position={[0, 0.5, 0]}>
+      <boxGeometry args={[0.1, 0.09, 0.1]} />
+      <meshStandardMaterial
+        color={isNight ? '#f4b54d' : accentColor}
+        emissive={isNight ? '#f0a43b' : accentColor}
+        emissiveIntensity={isNight ? 1.1 : 0.45}
+        roughness={0.3}
+      />
+    </mesh>
+  </group>
+);
+
+/** Compact Baccalaureate Honor Obelisk lighting a mineral gem per unlocked milestone. */
 const BaccalaureateMonument: React.FC<{
   gems?: Array<{ color: string; unlocked: boolean }>;
   isNight: boolean;
-}> = ({ gems = [], isNight }) => {
+  reducedMotion: boolean;
+}> = ({ gems = [], isNight, reducedMotion }) => {
   const ringRef = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    if (ringRef.current) {
-      ringRef.current.rotation.y = clock.getElapsedTime() * 0.65;
+    if (ringRef.current && !reducedMotion) {
+      ringRef.current.rotation.y = clock.getElapsedTime() * 0.4;
     }
   });
   const count = Math.max(6, gems.length);
 
   return (
-    <group position={[5.75, 0.22, 4.9]} scale={0.96}>
+    <group position={[5.65, 0.22, 4.9]} scale={0.95}>
       <mesh position={[0, 0.12, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.48, 0.56, 0.22, 6]} />
-        <meshLambertMaterial color="#334155" />
+        <cylinderGeometry args={[0.46, 0.56, 0.24, 6]} />
+        <meshStandardMaterial color="#2f3b4a" roughness={0.48} metalness={0.62} flatShading />
       </mesh>
       <mesh position={[0, 0.68, 0]} castShadow>
-        <cylinderGeometry args={[0.14, 0.24, 0.96, 6]} />
-        <meshLambertMaterial color="#e2e8f0" />
+        <cylinderGeometry args={[0.11, 0.22, 0.94, 6]} />
+        <meshStandardMaterial color="#cdd6e0" roughness={0.42} metalness={0.28} flatShading />
       </mesh>
       <mesh position={[0, 1.32, 0]}>
-        <octahedronGeometry args={[0.2, 0]} />
-        <meshBasicMaterial color={gems.some((g) => g.unlocked) ? '#fbbf24' : '#64748b'} />
+        <octahedronGeometry args={[0.17, 0]} />
+        <meshStandardMaterial
+          color={gems.some((g) => g.unlocked) ? '#f0a43b' : '#526070'}
+          emissive={gems.some((g) => g.unlocked) ? '#f0a43b' : '#000000'}
+          emissiveIntensity={0.65}
+          roughness={0.28}
+          metalness={0.3}
+          flatShading
+        />
       </mesh>
       <group ref={ringRef} position={[0, 0.92, 0]}>
         {Array.from({ length: count }, (_, idx) => {
@@ -365,14 +332,55 @@ const BaccalaureateMonument: React.FC<{
           return (
             <mesh
               key={idx}
-              position={[Math.cos(angle) * 0.44, Math.sin(idx * 1.4) * 0.08, Math.sin(angle) * 0.44]}
+              position={[Math.cos(angle) * 0.42, Math.sin(idx * 1.4) * 0.06, Math.sin(angle) * 0.42]}
             >
-              <octahedronGeometry args={[unlocked ? 0.1 : 0.065, 0]} />
-              <meshBasicMaterial color={unlocked ? gem.color : isNight ? '#334155' : '#64748b'} />
+              <octahedronGeometry args={[unlocked ? 0.085 : 0.055, 0]} />
+              <meshStandardMaterial
+                color={unlocked ? gem.color : isNight ? '#334155' : '#64748b'}
+                emissive={unlocked ? gem.color : '#000000'}
+                emissiveIntensity={unlocked ? 0.5 : 0}
+                roughness={0.35}
+                metalness={0.2}
+                flatShading
+              />
             </mesh>
           );
         })}
       </group>
+    </group>
+  );
+};
+
+/** Small hovering satellite rock islet suspended near the main landmass. */
+const SatelliteIslet: React.FC<{
+  basePos: [number, number, number];
+  scale: number;
+  phase: number;
+  colorMain: string;
+  colorDark: string;
+  glowColor: string;
+  reducedMotion: boolean;
+}> = ({ basePos, scale, phase, colorMain, colorDark, glowColor, reducedMotion }) => {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (!ref.current || reducedMotion) return;
+    ref.current.position.y = basePos[1] + Math.sin(clock.getElapsedTime() * 0.55 + phase) * 0.16;
+  });
+
+  return (
+    <group ref={ref} position={basePos} scale={scale}>
+      <mesh position={[0, 0.14, 0]} receiveShadow rotation={[0, phase, 0]}>
+        <cylinderGeometry args={[1.18, 0.94, 0.38, 7]} />
+        <meshStandardMaterial color={colorMain} roughness={0.9} flatShading />
+      </mesh>
+      <mesh position={[0, -0.52, 0]} rotation={[Math.PI, phase * 1.4, -0.06]}>
+        <coneGeometry args={[0.94, 1.15, 6]} />
+        <meshStandardMaterial color={colorDark} roughness={0.94} flatShading />
+      </mesh>
+      <mesh position={[0.42, -0.1, 0.56]}>
+        <boxGeometry args={[0.3, 0.08, 0.08]} />
+        <meshStandardMaterial color={glowColor} emissive={glowColor} emissiveIntensity={1.1} />
+      </mesh>
     </group>
   );
 };
@@ -382,11 +390,12 @@ const _projVec = new THREE.Vector3();
 export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelSceneProps>(({
   world,
   sanctuary,
+  graphicsPreset = 'medium',
   selectedElementKey,
   activeBuildElementKey,
   liveAddedSeconds = 0,
   streak = 0,
-  activeSubjectColor = '#38bdf8',
+  activeSubjectColor = '#38a8d8',
   milestoneGems,
   celebratingElementKeys,
   showLabels = true,
@@ -399,18 +408,62 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const { camera, size } = useThree();
   const tex = useMemo(() => getPixelTextureSet(), []);
+  const bc = useMemo(() => getBiomeColors(biome, isNight), [biome, isNight]);
 
-  // Closer true-isometric camera fit so the island fills ~74% of the viewport clearly (like the reference!)
+  const reducedMotion = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    []
+  );
+
+  // Build organic irregular polygonal floating plateau geometry once
+  const islandGeo = useMemo(() => {
+    const shape = createIslandShape();
+    const slab = new THREE.ExtrudeGeometry(shape, {
+      depth: 1.05,
+      bevelEnabled: true,
+      bevelThickness: 0.22,
+      bevelSize: 0.26,
+      bevelSegments: 1,
+    });
+    slab.rotateX(Math.PI / 2);
+    slab.computeVertexNormals();
+
+    const lowerShape = createIslandShape();
+    const under = new THREE.ExtrudeGeometry(lowerShape, {
+      depth: 1.15,
+      bevelEnabled: true,
+      bevelThickness: 0.35,
+      bevelSize: 0.45,
+      bevelSegments: 1,
+    });
+    under.rotateX(Math.PI / 2);
+    under.scale(0.82, 1, 0.82);
+    under.computeVertexNormals();
+
+    return { slab, under };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      islandGeo.slab.dispose();
+      islandGeo.under.dispose();
+    };
+  }, [islandGeo]);
+
+  // Framing so the irregular island + rocky underside + satellite rocks read beautifully together
   const defaultZoom = useMemo(() => {
     const w = size.width || 1000;
     const h = size.height || 520;
-    const fitW = w / 21.0;
-    const fitH = h / 15.2;
-    return Math.max(26, Math.min(54, Math.min(fitW, fitH)));
+    const fitW = w / 23.0;
+    const fitH = h / 16.5;
+    return Math.max(24, Math.min(48, Math.min(fitW, fitH)));
   }, [size.width, size.height]);
 
   const cameraInitializedRef = useRef(false);
-  const targetGoalRef = useRef(new THREE.Vector3(0, 0.55, 0));
+  const targetGoalRef = useRef(new THREE.Vector3(0, -0.1, 0));
   const zoomGoalRef = useRef<number>(defaultZoom);
   const cameraTweenActiveRef = useRef(false);
   const prevFocusedStateRef = useRef<{ active?: string; selected?: string }>({});
@@ -437,7 +490,6 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
     return plots.find((p) => p.key === activeBuildElementKey)?.position;
   }, [activeBuildElementKey, plots]);
 
-  // Apply initial camera zoom & target once on mount so React re-renders never override user orbit
   useEffect(() => {
     if (cameraInitializedRef.current) return;
     const ortho = camera as THREE.OrthographicCamera;
@@ -446,14 +498,13 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
       ortho.updateProjectionMatrix();
     }
     if (controlsRef.current) {
-      controlsRef.current.target.set(0, 0.55, 0);
+      controlsRef.current.target.set(0, -0.1, 0);
       controlsRef.current.update();
     }
     zoomGoalRef.current = defaultZoom;
     cameraInitializedRef.current = true;
   }, [camera, defaultZoom]);
 
-  // Smoothly zoom in when a build session starts, gently frame on selection, and zoom out when returning to overview
   useEffect(() => {
     const prev = prevFocusedStateRef.current;
     if (prev.active === activeBuildElementKey && prev.selected === selectedElementKey) return;
@@ -462,8 +513,8 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
     if (activeBuildElementKey) {
       const match = plots.find((p) => p.key === activeBuildElementKey);
       if (match) {
-        targetGoalRef.current.set(match.position[0], match.position[1] + 0.48, match.position[2]);
-        zoomGoalRef.current = Math.min(80, Math.max(54, defaultZoom * 2.0));
+        targetGoalRef.current.set(match.position[0], match.position[1] + 0.45, match.position[2]);
+        zoomGoalRef.current = Math.min(76, Math.max(50, defaultZoom * 1.92));
         cameraTweenActiveRef.current = true;
         return;
       }
@@ -472,16 +523,15 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
     if (selectedElementKey) {
       const match = plots.find((p) => p.key === selectedElementKey);
       if (match) {
-        targetGoalRef.current.set(match.position[0] * 0.7, 0.6, match.position[2] * 0.7);
-        zoomGoalRef.current = Math.min(68, Math.max(defaultZoom * 1.28, defaultZoom + 8));
+        targetGoalRef.current.set(match.position[0] * 0.65, 0.2, match.position[2] * 0.65);
+        zoomGoalRef.current = Math.min(64, Math.max(defaultZoom * 1.24, defaultZoom + 7));
         cameraTweenActiveRef.current = true;
         return;
       }
     }
 
-    // Returned to overview (only trigger smooth zoom-out if we were previously building or zoomed)
     if (prev.active) {
-      targetGoalRef.current.set(0, 0.55, 0);
+      targetGoalRef.current.set(0, -0.1, 0);
       zoomGoalRef.current = defaultZoom;
       cameraTweenActiveRef.current = true;
     }
@@ -491,7 +541,7 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
     zoomIn: () => {
       cameraTweenActiveRef.current = false;
       const ortho = camera as THREE.OrthographicCamera;
-      ortho.zoom = Math.min(120, ortho.zoom * 1.2);
+      ortho.zoom = Math.min(115, ortho.zoom * 1.2);
       ortho.updateProjectionMatrix();
       controlsRef.current?.update();
     },
@@ -505,7 +555,7 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
     resetView: () => {
       const ortho = camera as THREE.OrthographicCamera;
       ortho.position.set(22, 20, 22);
-      targetGoalRef.current.set(0, 0.35, 0);
+      targetGoalRef.current.set(0, -0.1, 0);
       zoomGoalRef.current = defaultZoom;
       cameraTweenActiveRef.current = true;
     },
@@ -513,8 +563,8 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
       const key = activeBuildElementKey || selectedElementKey;
       const match = key ? plots.find((p) => p.key === key) : undefined;
       if (!match) return;
-      targetGoalRef.current.set(match.position[0], match.position[1] + 0.48, match.position[2]);
-      zoomGoalRef.current = Math.min(80, Math.max(54, defaultZoom * 2.0));
+      targetGoalRef.current.set(match.position[0], match.position[1] + 0.45, match.position[2]);
+      zoomGoalRef.current = Math.min(76, Math.max(50, defaultZoom * 1.92));
       cameraTweenActiveRef.current = true;
     },
   }), [camera, defaultZoom, activeBuildElementKey, selectedElementKey, plots]);
@@ -523,15 +573,12 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
     const controls = controlsRef.current;
     const ortho = camera as THREE.OrthographicCamera;
 
-    // Gentle scrolling ocean wave ribbons along the outer turquoise shoreline
-    if (biome === 'lush' || biome === 'desert') {
-      tex.waterEdge.offset.x = (clock.getElapsedTime() * 0.09) % 1;
-      tex.water.offset.x = (clock.getElapsedTime() * 0.025) % 1;
-      tex.water.offset.y = (clock.getElapsedTime() * 0.015) % 1;
+    if (!reducedMotion && (biome === 'lush' || biome === 'desert')) {
+      tex.water.offset.x = (clock.getElapsedTime() * 0.015) % 1;
     }
 
     if (controls && cameraTweenActiveRef.current) {
-      const factor = 1 - Math.exp(-4.8 * Math.min(delta, 0.08));
+      const factor = reducedMotion ? 1 : 1 - Math.exp(-4.8 * Math.min(delta, 0.08));
       controls.target.lerp(targetGoalRef.current, factor);
 
       let zoomDone = true;
@@ -573,7 +620,7 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
       const el = labelRefs.current[plot.key];
       if (!el) continue;
       const isBuilding = activeBuildElementKey === plot.key;
-      const yOffset = isBuilding ? 3.25 : 1.75;
+      const yOffset = isBuilding ? 3.1 : 1.75;
       _projVec.set(plot.position[0], plot.position[1] + yOffset, plot.position[2]);
       _projVec.project(camera);
 
@@ -607,27 +654,16 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
     }
   });
 
-  const rockColorMain =
-    biome === 'volcanic'
-      ? (isNight ? '#443647' : '#5f4d61')
-      : biome === 'crystal'
-        ? (isNight ? '#5c418a' : '#8564bd')
-        : biome === 'snow'
-          ? (isNight ? '#8ca8c4' : '#d3e4f5')
-          : biome === 'desert'
-            ? (isNight ? '#a66b41' : '#d99159')
-            : (isNight ? '#7c8c99' : '#aeb9c2');
-
-  const rockColorDark =
-    biome === 'volcanic'
-      ? (isNight ? '#2a202b' : '#403242')
-      : biome === 'crystal'
-        ? (isNight ? '#3d2863' : '#5b3d8f')
-        : biome === 'snow'
-          ? (isNight ? '#5d7c99' : '#9eb8d1')
-          : biome === 'desert'
-            ? (isNight ? '#75472a' : '#b36b3c')
-            : (isNight ? '#566470' : '#8a98a3');
+  const groundTex =
+    biome === 'desert'
+      ? tex.desertDeck
+      : biome === 'snow'
+        ? tex.snowDeck
+        : biome === 'volcanic'
+          ? tex.volcanicDeck
+          : biome === 'crystal'
+            ? tex.crystalDeck
+            : tex.grassDeck;
 
   const earthSideTex =
     biome === 'desert'
@@ -640,17 +676,6 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
             ? tex.crystalSide
             : tex.earthSide;
 
-  const groundTex =
-    biome === 'desert'
-      ? tex.desertDeck
-      : biome === 'snow'
-        ? tex.snowDeck
-        : biome === 'volcanic'
-          ? tex.volcanicDeck
-          : biome === 'crystal'
-            ? tex.crystalDeck
-            : tex.grassDeck;
-
   const channelTex =
     biome === 'volcanic'
       ? tex.lavaRiver
@@ -660,228 +685,257 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
           ? tex.crystalRiver
           : tex.water;
 
-  const showTurquoiseBay = biome === 'lush' || biome === 'desert' || biome === 'snow';
-  const rimGlowColor =
-    biome === 'volcanic'
-      ? '#fb923c'
-      : biome === 'crystal'
-        ? '#c084fc'
-        : isNight
-          ? '#7dd3fc'
-          : '#ffffff';
+  const shadowMapSize = graphicsPreset === 'high' ? 1024 : 512;
+  const starCount = graphicsPreset === 'low' ? 180 : graphicsPreset === 'medium' ? 300 : 420;
 
   return (
     <>
-      {/* Full 360° Sky / Cosmos synced with camera rotation */}
-      <SkyEnvironment360 isNight={isNight} worldId={world.id} />
+      <SkyEnvironment360 isNight={isNight} worldId={world.id} starCount={starCount} />
 
-      {/* Bright cheerful Color-Land daylight / Cozy violet-indigo moonlight */}
-      <ambientLight intensity={isNight ? 0.78 : 0.94} color={isNight ? '#c7d2fe' : '#fffdf7'} />
+      {/* Single coherent warm sun / crisp moonlight key + cool slate hemisphere fill */}
       <hemisphereLight
-        args={[isNight ? '#a5b4fc' : '#e0f7ff', isNight ? '#1e1b4b' : '#8c6d4f', isNight ? 0.72 : 0.85]}
+        args={[isNight ? '#8fb0eb' : '#d1e3f5', isNight ? '#1b243b' : '#33404d', isNight ? 0.92 : 0.85]}
       />
       <directionalLight
-        position={isNight ? [-12, 22, 14] : [16, 26, 14]}
-        intensity={isNight ? 1.35 : 1.48}
-        color={isNight ? '#e0e7ff' : '#fff7e6'}
-        castShadow
-        shadow-mapSize-width={512}
-        shadow-mapSize-height={512}
+        position={isNight ? [16, 26, 18] : [16, 26, 15]}
+        intensity={isNight ? 2.35 : 2.6}
+        color={isNight ? '#dce8ff' : '#ffe5bf'}
+        castShadow={graphicsPreset !== 'low'}
+        shadow-mapSize-width={shadowMapSize}
+        shadow-mapSize-height={shadowMapSize}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.03}
         shadow-camera-near={1}
-        shadow-camera-far={60}
+        shadow-camera-far={62}
         shadow-camera-left={-12}
         shadow-camera-right={12}
         shadow-camera-top={12}
         shadow-camera-bottom={-12}
       />
+      {/* Subtle cool violet-cyan back-rim light separating cliff ridges */}
+      <directionalLight
+        position={[-16, 10, -18]}
+        intensity={isNight ? 0.65 : 0.42}
+        color="#85a8e0"
+      />
 
-      {/* Main Layered Isometric Diorama Island (Color Land + Project Aurora + Sci-Fi Fusion) */}
+      {/* Main Irregular Multi-Layer Floating Landmass */}
       <group
         onClick={(e) => {
           e.stopPropagation();
           onClearSelection?.();
         }}
       >
-        {/* Ultra-clean floating island base frame cushion (white in day / soft cyan in night) */}
-        <mesh position={[0, -1.26, 0]}>
-          <boxGeometry args={[14.95, 0.14, 14.95]} />
-          <meshBasicMaterial color={rimGlowColor} transparent opacity={isNight ? 0.38 : 0.88} />
+        {/* Top Beveled Plateau Deck */}
+        <mesh position={[0, 0.02, 0]} geometry={islandGeo.slab} receiveShadow>
+          <meshStandardMaterial
+            map={groundTex}
+            roughness={0.89}
+            metalness={0.05}
+          />
         </mesh>
 
-        {/* Warm Layered Geological Cross-Section (Earth / Sandstone / Glacier / Obsidian / Amethyst) */}
-        <mesh position={[0, -0.58, 0]} receiveShadow>
-          <boxGeometry args={[14.2, 1.24, 14.2]} />
-          <meshLambertMaterial map={earthSideTex} />
+        {/* Stratified Lower Rock Slab Tier */}
+        <mesh position={[0, -0.95, 0]} geometry={islandGeo.under} receiveShadow castShadow>
+          <meshStandardMaterial
+            map={earthSideTex}
+            roughness={0.94}
+            metalness={0.04}
+            flatShading
+          />
         </mesh>
 
-        {/* Glowing Sci-Fi Under-Conduit Accent Panels (Project Aurora nod) */}
-        {[-4.2, -0.5, 3.4].map((offset, idx) => (
-          <React.Fragment key={`vent-${idx}`}>
-            <mesh position={[offset, -0.62, 7.12]}>
-              <boxGeometry args={[0.72, 0.16, 0.06]} />
-              <meshBasicMaterial color={biome === 'volcanic' ? '#f97316' : biome === 'crystal' ? '#c084fc' : '#38bdf8'} />
-            </mesh>
-            <mesh position={[7.12, -0.62, offset]}>
-              <boxGeometry args={[0.06, 0.16, 0.72]} />
-              <meshBasicMaterial color={biome === 'volcanic' ? '#f97316' : biome === 'crystal' ? '#c084fc' : '#38bdf8'} />
-            </mesh>
-          </React.Fragment>
+        {/* Dramatic Faceted Underside Crags & Geological Taper Spires */}
+        {[
+          { pos: [0, -2.55, 0] as [number, number, number], rTop: 5.4, rBot: 1.9, h: 2.2, seg: 7, rot: 0.2 },
+          { pos: [-2.8, -2.25, 2.2] as [number, number, number], rTop: 2.2, rBot: 0.65, h: 1.9, seg: 6, rot: 0.9 },
+          { pos: [3.1, -2.4, 1.8] as [number, number, number], rTop: 2.4, rBot: 0.55, h: 2.3, seg: 6, rot: 1.5 },
+          { pos: [2.4, -2.2, -2.7] as [number, number, number], rTop: 2.1, rBot: 0.7, h: 1.8, seg: 6, rot: 2.2 },
+          { pos: [-2.9, -2.5, -2.3] as [number, number, number], rTop: 2.6, rBot: 0.6, h: 2.4, seg: 6, rot: 0.6 },
+          { pos: [0.3, -3.9, 0.1] as [number, number, number], rTop: 1.9, rBot: 0.35, h: 1.5, seg: 5, rot: 1.1 },
+        ].map((crag, idx) => (
+          <mesh
+            key={`crag-${idx}`}
+            position={crag.pos}
+            rotation={[0.04 * (idx % 3 - 1), crag.rot, 0.04 * (idx % 2 === 0 ? 1 : -1)]}
+          >
+            <cylinderGeometry args={[crag.rTop, crag.rBot, crag.h, crag.seg]} />
+            <meshStandardMaterial
+              color={idx % 2 === 0 ? bc.rockDark : bc.rockMain}
+              roughness={0.95}
+              metalness={0.05}
+              flatShading
+            />
+          </mesh>
         ))}
 
-        {/* Main Crisp Top Turf / Sand / Snow / Basalt / Crystal Tile Surface */}
-        <mesh position={[0, 0.1, 0]} receiveShadow>
-          <boxGeometry args={[14.45, 0.24, 14.45]} />
-          <meshLambertMaterial map={groundTex} />
-        </mesh>
-
-        {/* Signature Sunny Sandy Promenade Cross-Walkway (Color Land Lighthouse Island!) */}
-        {biome !== 'volcanic' && biome !== 'crystal' && (
-          <>
-            <mesh position={[0.4, 0.228, 5.1]} receiveShadow>
-              <boxGeometry args={[11.4, 0.025, 1.25]} />
-              <meshLambertMaterial map={tex.sandPath} />
+        {/* Embedded Cliffside Technical Power Vents (clearly visible on beveled front faces!) */}
+        {[
+          { pos: [-3.1, -0.45, 7.28] as [number, number, number], rotY: 0 },
+          { pos: [1.3, -0.45, 7.52] as [number, number, number], rotY: 0 },
+          { pos: [7.68, -0.45, 2.2] as [number, number, number], rotY: Math.PI / 2 },
+          { pos: [7.78, -0.45, -2.3] as [number, number, number], rotY: Math.PI / 2 },
+        ].map((vent, idx) => (
+          <group key={`vent-${idx}`} position={vent.pos} rotation={[0, vent.rotY, 0]}>
+            <mesh>
+              <boxGeometry args={[1.18, 0.36, 0.22]} />
+              <meshStandardMaterial color="#1d2633" roughness={0.48} metalness={0.75} />
             </mesh>
-            <mesh position={[-2.75, 0.228, 1.75]} receiveShadow>
-              <boxGeometry args={[1.15, 0.025, 7.6]} />
-              <meshLambertMaterial map={tex.sandPath} />
-            </mesh>
-            <mesh position={[3.55, 0.228, 1.75]} receiveShadow>
-              <boxGeometry args={[1.15, 0.025, 7.6]} />
-              <meshLambertMaterial map={tex.sandPath} />
-            </mesh>
-            <mesh position={[0.4, 0.228, -1.1]} receiveShadow>
-              <boxGeometry args={[7.8, 0.025, 1.1]} />
-              <meshLambertMaterial map={tex.sandPath} />
-            </mesh>
-          </>
-        )}
-
-        {/* Signature Turquoise Waterfront Edge Strip + Animated White Wave Foam Sides (Front-South & Central Channel!) */}
-        {showTurquoiseBay ? (
-          <group>
-            {/* Front-edge turquoise coastal ocean slab wrapping smoothly to the outer island rim */}
-            <mesh position={[0, -0.45, 6.65]} receiveShadow>
-              <boxGeometry args={[14.45, 1.38, 1.5]} />
-              <meshLambertMaterial map={tex.waterEdge} />
-            </mesh>
-            <mesh position={[0, 0.19, 6.65]} receiveShadow>
-              <boxGeometry args={[14.46, 0.1, 1.52]} />
-              <meshLambertMaterial map={channelTex} />
-            </mesh>
-            {/* Subtle sandy beachfront trim separating grass and turquoise water */}
-            <mesh position={[0, 0.225, 5.75]} receiveShadow>
-              <boxGeometry args={[14.44, 0.03, 0.45]} />
-              <meshLambertMaterial map={tex.sandPath} />
-            </mesh>
-            {/* Central glistening canal connecting into the front ocean bay */}
-            <mesh position={[0.85, 0.18, 1.5]} receiveShadow>
-              <boxGeometry args={[1.15, 0.14, 9.2]} />
-              <meshLambertMaterial map={channelTex} />
-            </mesh>
-            {/* Charming Bobbing Boats & Buoy Cones along the front turquoise bay (uploaded reference!) */}
-            <WaterfrontBoat pos={[-4.7, 0.22, 6.65]} rotationY={Math.PI * 0.45} trimColor="#f25c54" />
-            <WaterfrontBoat pos={[3.1, 0.22, 6.68]} rotationY={0.18} isRowboat />
-            <WaterfrontBoat pos={[4.3, 0.22, 6.68]} rotationY={0.18} isRowboat />
-            <WaterfrontBoat pos={[5.5, 0.22, 6.68]} rotationY={0.18} isRowboat />
-            <ChannelBuoy pos={[-1.9, 0.24, 6.8]} />
-            <ChannelBuoy pos={[6.5, 0.24, 6.7]} />
-          </group>
-        ) : (
-          <group>
-            {/* Glowing lava / amethyst energy channel & front waterfall edge */}
-            <mesh position={[0.85, 0.18, 1.5]} receiveShadow>
-              <boxGeometry args={[1.15, 0.14, 11.4]} />
-              <meshLambertMaterial map={channelTex} />
-            </mesh>
-            <mesh position={[0.85, -0.45, 7.12]}>
-              <boxGeometry args={[1.15, 1.32, 0.12]} />
-              <meshBasicMaterial color={biome === 'volcanic' ? '#f97316' : '#c084fc'} />
+            <mesh position={[0, 0, 0.1]}>
+              <boxGeometry args={[0.88, 0.14, 0.08]} />
+              <meshStandardMaterial
+                color={bc.accentGlow}
+                emissive={bc.accentGlow}
+                emissiveIntensity={1.65}
+                roughness={0.2}
+              />
             </mesh>
           </group>
-        )}
+        ))}
 
-        {/* Stylized Two-Tone Pines, Rounded Canopy Trees, Flowers & Coastal Rocks (Synthesizing ALL References!) */}
-        {biome === 'lush' && (
-          <group>
-            <StylizedPineTree pos={[-6.15, 0.22, 4.5]} height={1.15} foliageA="#329499" foliageB="#49bfb8" />
-            <StylizedPineTree pos={[-6.25, 0.22, 1.8]} height={0.95} foliageA="#2f858a" foliageB="#43b0a9" />
-            <StylizedCanopyTree pos={[6.15, 0.22, 3.8]} scale={1.1} leafA="#44b868" leafB="#73e084" />
-            <StylizedCanopyTree pos={[6.2, 0.22, -2.0]} scale={0.96} leafA="#3da862" leafB="#6ad97c" />
-            <StylizedPineTree pos={[3.9, 0.22, -5.8]} height={1.08} foliageA="#329499" foliageB="#49bfb8" />
-            <StylizedCanopyTree pos={[-6.1, 0.22, -1.6]} scale={0.92} leafA="#46bf6c" leafB="#7ce388" />
-            <CoastalRock pos={[-5.95, 0.2, 5.2]} scale={1.05} color="#adb8c2" />
-            <CoastalRock pos={[0.2, 0.2, 6.2]} scale={0.9} color="#adb8c2" />
-            <CoastalRock pos={[5.95, 0.2, 5.2]} scale={0.95} color="#9faab5" />
-            <FlowerPatch pos={[-3.3, 0.22, 2.5]} petalColor="#ffffff" />
-            <FlowerPatch pos={[-2.0, 0.22, 4.4]} petalColor="#fbcfe8" />
-            <FlowerPatch pos={[3.7, 0.22, 4.4]} petalColor="#ffffff" />
-            <FlowerPatch pos={[4.3, 0.22, 1.2]} petalColor="#fef08a" />
-          </group>
-        )}
+        {/* Subsurface Technical Generator Pod & Vertical Conduit Pipes (Mars Diorama / Project Aurora nod) */}
+        <group position={[-4.9, -1.75, 4.9]}>
+          <mesh castShadow>
+            <boxGeometry args={[1.2, 0.85, 1.0]} />
+            <meshStandardMaterial color="#2b3645" roughness={0.46} metalness={0.68} />
+          </mesh>
+          <mesh position={[0, 0.12, 0.51]}>
+            <boxGeometry args={[0.62, 0.16, 0.04]} />
+            <meshStandardMaterial
+              color={bc.accentGlow}
+              emissive={bc.accentGlow}
+              emissiveIntensity={0.85}
+            />
+          </mesh>
+          <mesh position={[-0.35, 1.0, 0]}>
+            <cylinderGeometry args={[0.08, 0.08, 1.3, 8]} />
+            <meshStandardMaterial color="#59687a" roughness={0.42} metalness={0.75} />
+          </mesh>
+          <mesh position={[0.35, 1.0, 0]}>
+            <cylinderGeometry args={[0.08, 0.08, 1.3, 8]} />
+            <meshStandardMaterial color="#59687a" roughness={0.42} metalness={0.75} />
+          </mesh>
+        </group>
 
-        {biome === 'desert' && (
-          <group>
-            <CoastalRock pos={[-6.0, 0.2, 4.7]} scale={1.15} color="#d48952" />
-            <CoastalRock pos={[6.05, 0.2, 3.9]} scale={1.0} color="#c77d48" />
-            <CoastalRock pos={[6.05, 0.2, -1.9]} scale={0.92} color="#c77d48" />
-            <StylizedCanopyTree pos={[-6.1, 0.22, 2.0]} scale={0.95} leafA="#58a656" leafB="#86cf63" />
-            <StylizedCanopyTree pos={[3.8, 0.22, -5.6]} scale={0.9} leafA="#58a656" leafB="#86cf63" />
-          </group>
-        )}
+        {/* Contained Recessed Water / Energy Canal bordered by faceted stone retaining banks */}
+        <group position={[0.85, 0.21, 1.55]}>
+          <mesh position={[0, -0.02, 0]} receiveShadow>
+            <boxGeometry args={[1.18, 0.08, 9.6]} />
+            <meshStandardMaterial
+              map={channelTex}
+              roughness={biome === 'volcanic' ? 0.45 : 0.2}
+              metalness={biome === 'volcanic' ? 0.1 : 0.3}
+              color={biome === 'volcanic' ? '#c95322' : biome === 'crystal' ? '#6d50b0' : '#2f7f99'}
+              emissive={biome === 'volcanic' ? '#b84214' : biome === 'crystal' ? '#583d99' : '#1b5f78'}
+              emissiveIntensity={biome === 'volcanic' ? 0.55 : 0.48}
+            />
+          </mesh>
+          {/* Retaining stone curbs keeping water strictly bounded */}
+          <mesh position={[-0.64, 0.03, 0]} receiveShadow>
+            <boxGeometry args={[0.14, 0.09, 9.8]} />
+            <meshStandardMaterial color={bc.rockDark} roughness={0.88} flatShading />
+          </mesh>
+          <mesh position={[0.64, 0.03, 0]} receiveShadow>
+            <boxGeometry args={[0.14, 0.09, 9.8]} />
+            <meshStandardMaterial color={bc.rockDark} roughness={0.88} flatShading />
+          </mesh>
+          <mesh position={[0, 0.03, 4.86]} receiveShadow>
+            <boxGeometry args={[1.42, 0.09, 0.16]} />
+            <meshStandardMaterial color={bc.rockDark} roughness={0.88} flatShading />
+          </mesh>
+          <mesh position={[0, 0.03, -4.86]} receiveShadow>
+            <boxGeometry args={[1.42, 0.09, 0.16]} />
+            <meshStandardMaterial color={bc.rockDark} roughness={0.88} flatShading />
+          </mesh>
+        </group>
 
-        {biome === 'snow' && (
-          <group>
-            <StylizedPineTree pos={[-6.15, 0.22, 4.5]} height={1.12} foliageA="#94c6e3" foliageB="#e2f2ff" />
-            <StylizedPineTree pos={[-6.2, 0.22, 1.9]} height={0.95} foliageA="#7fb5d6" foliageB="#d4ecff" />
-            <StylizedPineTree pos={[6.1, 0.22, 3.6]} height={1.05} foliageA="#8bc0de" foliageB="#e2f2ff" />
-            <CoastalRock pos={[5.95, 0.2, 5.1]} scale={0.95} color="#b8cde0" />
-          </group>
-        )}
+        {/* Jointed Geological Cliff Ridges Framing the Back Horizon (Zero smooth cones!) */}
+        <GeologicalOutcrop
+          pos={[-5.15, 0.18, -5.05]}
+          scale={[1.45, 1.55, 1.4]}
+          rotY={0.4}
+          colorMain={bc.rockMain}
+          colorDark={bc.rockDark}
+        />
+        <GeologicalOutcrop
+          pos={[-2.95, 0.18, -5.65]}
+          scale={[1.1, 1.25, 1.05]}
+          rotY={1.3}
+          colorMain={bc.rockDark}
+          colorDark={bc.rockMain}
+          hasFlag
+        />
+        <GeologicalOutcrop
+          pos={[-5.65, 0.18, -2.55]}
+          scale={[1.05, 1.05, 1.0]}
+          rotY={2.1}
+          colorMain={bc.rockHighlight}
+          colorDark={bc.rockDark}
+        />
+        <GeologicalOutcrop
+          pos={[-0.7, 0.18, -5.85]}
+          scale={[0.85, 0.85, 0.82]}
+          rotY={0.8}
+          colorMain={bc.rockMain}
+          colorDark={bc.rockDark}
+        />
 
-        {(biome === 'volcanic' || biome === 'crystal') && (
+        {/* Biome-Specific Ground Details & Subtle Vegetation/Mineral Formations */}
+        {(biome === 'lush' || biome === 'desert' || biome === 'snow') && (
           <group>
-            {[
-              [-6.1, 4.6],
-              [-6.15, 2.0],
-              [6.1, 3.5],
-              [6.1, -1.8],
-              [3.9, 5.6],
-              [-1.3, 5.8],
-            ].map(([bx, bz], i) => (
-              <group key={`bprop-${i}`} position={[bx, 0.22, bz]}>
-                {biome === 'crystal' ? (
-                  <mesh position={[0, 0.36, 0]} castShadow>
-                    <octahedronGeometry args={[0.3 + (i % 2) * 0.1, 0]} />
-                    <meshBasicMaterial color={i % 2 === 0 ? '#c084fc' : '#38bdf8'} />
-                  </mesh>
-                ) : (
-                  <group>
-                    <mesh position={[0, 0.24, 0]} castShadow>
-                      <dodecahedronGeometry args={[0.32, 0]} />
-                      <meshLambertMaterial color="#342b38" flatShading />
-                    </mesh>
-                    <mesh position={[0.14, 0.08, 0.14]}>
-                      <boxGeometry args={[0.26, 0.08, 0.26]} />
-                      <meshBasicMaterial color="#f97316" />
-                    </mesh>
-                  </group>
-                )}
-              </group>
-            ))}
+            <TerraformedPine pos={[-6.15, 0.22, 4.45]} scale={1.12} foliageA={bc.foliageA} foliageB={bc.foliageB} />
+            <TerraformedPine pos={[-6.3, 0.22, 1.75]} scale={0.92} foliageA={bc.foliageA} foliageB={bc.foliageB} />
+            <TerraformedPine pos={[6.2, 0.22, 3.65]} scale={1.08} foliageA={bc.foliageA} foliageB={bc.foliageB} />
+            <TerraformedPine pos={[6.3, 0.22, -2.0]} scale={0.9} foliageA={bc.foliageA} foliageB={bc.foliageB} />
+            <TerraformedPine pos={[3.95, 0.22, -5.65]} scale={1.0} foliageA={bc.foliageA} foliageB={bc.foliageB} />
           </group>
         )}
 
-        <FacetedCliffPeak pos={[-5.2, 0.2, -5.1]} radius={2.2} height={3.6} color={rockColorMain} />
-        <FacetedCliffPeak pos={[-3.0, 0.2, -5.6]} radius={1.6} height={2.7} color={rockColorDark} hasFlag />
-        <FacetedCliffPeak pos={[-5.7, 0.2, -2.5]} radius={1.6} height={2.6} color={rockColorDark} />
-        <FacetedCliffPeak pos={[-0.7, 0.2, -5.8]} radius={1.25} height={2.0} color={rockColorMain} />
-        <BaccalaureateMonument gems={milestoneGems} isNight={isNight} />
+        <RockCluster pos={[-5.9, 0.2, 5.25]} scale={1.1} color={bc.rockHighlight} />
+        <RockCluster pos={[0.05, 0.2, 6.25]} scale={0.88} color={bc.rockMain} />
+        <RockCluster pos={[5.95, 0.2, 5.3]} scale={0.95} color={bc.rockHighlight} />
+        <MineralSpire pos={[-5.85, 0.22, 2.7]} scale={1.0} color={bc.accentGlow} />
+        <MineralSpire pos={[5.8, 0.22, -4.1]} scale={0.88} color={bc.accentGlow} />
 
-        <PerimeterLantern pos={[-5.5, 0.22, 4.4]} isNight={isNight} />
-        <PerimeterLantern pos={[0.2, 0.22, 5.2]} isNight={isNight} />
-        <PerimeterLantern pos={[5.9, 0.22, 1.2]} isNight={isNight} />
-        <PerimeterLantern pos={[5.8, 0.22, -4.6]} isNight={isNight} />
+        {/* Baccalaureate Honor Obelisk */}
+        <BaccalaureateMonument gems={milestoneGems} isNight={isNight} reducedMotion={reducedMotion} />
 
+        {/* Grounded Architectural Perimeter Beacons */}
+        <PerimeterBeacon pos={[-5.5, 0.22, 4.4]} isNight={isNight} accentColor={bc.accentGlow} />
+        <PerimeterBeacon pos={[-0.05, 0.22, 5.35]} isNight={isNight} accentColor={bc.accentGlow} />
+        <PerimeterBeacon pos={[5.95, 0.22, 1.2]} isNight={isNight} accentColor={bc.accentGlow} />
+        <PerimeterBeacon pos={[5.7, 0.22, -4.75]} isNight={isNight} accentColor={bc.accentGlow} />
+
+        {/* Orbiting Satellite Rock Islets giving real scale in space */}
+        <SatelliteIslet
+          basePos={[-10.4, -1.6, 5.2]}
+          scale={1.05}
+          phase={0.3}
+          colorMain={bc.rockMain}
+          colorDark={bc.rockDark}
+          glowColor={bc.accentGlow}
+          reducedMotion={reducedMotion}
+        />
+        <SatelliteIslet
+          basePos={[10.8, -0.8, -4.8]}
+          scale={0.9}
+          phase={2.1}
+          colorMain={bc.rockMain}
+          colorDark={bc.rockDark}
+          glowColor={bc.accentGlow}
+          reducedMotion={reducedMotion}
+        />
+        <SatelliteIslet
+          basePos={[-8.8, -2.5, -7.2]}
+          scale={0.72}
+          phase={4.0}
+          colorMain={bc.rockDark}
+          colorDark={bc.rockMain}
+          glowColor={bc.accentGlow}
+          reducedMotion={reducedMotion}
+        />
+
+        {/* Grounded Colony Road Network, Vehicles, Drones & Shuttles */}
         <LivingColony
           streak={streak}
           completedCount={sanctuary.completedElementIds.length}
@@ -889,8 +943,10 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
           biome={biome}
           subjectColor={activeSubjectColor}
           activeBuildPos={activeBuildPos}
+          reducedMotion={reducedMotion}
         />
 
+        {/* Building Plots */}
         {plots.map(({ key, zoneId, zoneUnlocked, blueprint, position }) => {
           const baseProgress = getSanctuaryElementProgress(sanctuary, key);
           const isBuildingNow = activeBuildElementKey === key;
@@ -915,7 +971,7 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
               <PixelArchitectElement
                 kind={blueprint.kind}
                 biome={biome}
-                subjectColor={isBuildingNow ? activeSubjectColor : '#38bdf8'}
+                subjectColor={isBuildingNow ? activeSubjectColor : bc.accentGlow}
                 progress={progress}
                 isBuildingNow={isBuildingNow}
                 isSelected={isSelected}
@@ -934,15 +990,13 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
         enableDamping
         dampingFactor={0.08}
         minZoom={16}
-        maxZoom={120}
+        maxZoom={115}
         minPolarAngle={0.28}
         maxPolarAngle={Math.PI / 2 - 0.14}
         onStart={() => {
           cameraTweenActiveRef.current = false;
         }}
       />
-
-      <PixelPostProcessing />
     </>
   );
 });

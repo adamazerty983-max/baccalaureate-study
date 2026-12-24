@@ -1,6 +1,7 @@
 import React, { Component, Suspense, forwardRef, useEffect, useMemo, useRef, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
+import * as THREE from 'three';
 import { getWorldZones, getZoneElements, localizeSanctuary } from './sanctuaryCatalog';
 import { getSanctuaryElementProgress, getSanctuaryElementStatus } from './sanctuaryProgression';
 import type {
@@ -8,6 +9,7 @@ import type {
   SanctuaryState,
   SanctuaryWorldDefinition,
 } from './sanctuaryTypes';
+import type { UniverseGraphicsPreset } from './types';
 import { CozyVoxelScene, type CozyVoxelSceneHandle } from './scenes/CozyVoxelScene';
 
 interface SanctuaryCanvasProps {
@@ -15,6 +17,7 @@ interface SanctuaryCanvasProps {
   world: SanctuaryWorldDefinition;
   sanctuary: SanctuaryState;
   language: SanctuaryLanguage;
+  graphicsPreset?: UniverseGraphicsPreset;
   selectedElementKey?: string;
   activeBuildElementKey?: string;
   liveAddedSeconds?: number;
@@ -28,16 +31,23 @@ interface SanctuaryCanvasProps {
   onClearSelection?: () => void;
 }
 
+const PRESET_RENDER: Record<UniverseGraphicsPreset, { dpr: [number, number]; antialias: boolean; shadows: boolean }> = {
+  low: { dpr: [0.85, 1], antialias: false, shadows: false },
+  medium: { dpr: [1, 1.25], antialias: true, shadows: true },
+  high: { dpr: [1, 1.5], antialias: true, shadows: true },
+};
+
 export const SanctuaryCanvas = forwardRef<CozyVoxelSceneHandle, SanctuaryCanvasProps>(({
   active,
   world,
   sanctuary,
   language,
+  graphicsPreset = 'medium',
   selectedElementKey,
   activeBuildElementKey,
   liveAddedSeconds = 0,
   streak = 0,
-  activeSubjectColor = '#38bdf8',
+  activeSubjectColor = '#38a8d8',
   milestoneGems,
   celebratingElementKeys,
   showLabels = true,
@@ -53,6 +63,7 @@ export const SanctuaryCanvas = forwardRef<CozyVoxelSceneHandle, SanctuaryCanvasP
   }, []);
 
   const isAr = language === 'ar';
+  const renderCfg = PRESET_RENDER[graphicsPreset];
 
   const unlockedPlots = useMemo(() => {
     const zones = getWorldZones(world.id);
@@ -88,12 +99,19 @@ export const SanctuaryCanvas = forwardRef<CozyVoxelSceneHandle, SanctuaryCanvasP
     <SanctuaryErrorBoundary key={world.id} language={language}>
       <div className="relative w-full h-full overflow-hidden">
         <Canvas
+          key={`${graphicsPreset}`}
           className="w-full h-full block"
-          dpr={[1, 1.25]}
-          shadows
+          dpr={renderCfg.dpr}
+          shadows={renderCfg.shadows ? 'percentage' : false}
           orthographic
-          camera={{ position: [22, 20, 22], zoom: 38, near: -80, far: 160 }}
-          gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}
+          camera={{ position: [22, 20, 22], zoom: 34, near: -80, far: 220 }}
+          gl={{
+            antialias: renderCfg.antialias,
+            alpha: false,
+            powerPreference: graphicsPreset === 'low' ? 'low-power' : 'high-performance',
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 1.05,
+          }}
           fallback={<SanctuaryFallback language={language} />}
         >
           <Suspense fallback={null}>
@@ -102,6 +120,7 @@ export const SanctuaryCanvas = forwardRef<CozyVoxelSceneHandle, SanctuaryCanvasP
               world={world}
               sanctuary={sanctuary}
               language={language}
+              graphicsPreset={graphicsPreset}
               selectedElementKey={selectedElementKey}
               activeBuildElementKey={activeBuildElementKey}
               liveAddedSeconds={liveAddedSeconds}
@@ -158,41 +177,31 @@ export const SanctuaryCanvas = forwardRef<CozyVoxelSceneHandle, SanctuaryCanvasP
                     pointerEvents: 'auto',
                     backgroundColor:
                       isBuildingNow || (progress > 0 && progress < 1)
-                        ? '#fbbf24'
+                        ? 'rgba(217, 149, 54, 0.94)'
                         : isSelected
-                          ? '#4f46e5'
+                          ? 'rgba(56, 168, 216, 0.94)'
                           : isCompleted
-                            ? isCompactDot
-                              ? 'rgba(16, 185, 129, 0.9)'
-                              : '#ecfdf5'
-                            : 'rgba(255, 255, 255, 0.96)',
+                            ? 'rgba(16, 185, 129, 0.85)'
+                            : 'rgba(15, 23, 42, 0.78)',
                     color:
                       isBuildingNow || (progress > 0 && progress < 1)
-                        ? '#0f172a'
-                        : isSelected
-                          ? '#ffffff'
-                          : isCompleted
-                            ? isCompactDot
-                              ? '#ffffff'
-                              : '#065f46'
-                            : '#0f172a',
+                        ? '#0b1120'
+                        : '#f1f5f9',
                     borderColor:
                       isBuildingNow || (progress > 0 && progress < 1)
-                        ? '#f59e0b'
+                        ? 'rgba(245, 185, 84, 0.9)'
                         : isSelected
-                          ? '#818cf8'
+                          ? 'rgba(125, 211, 252, 0.9)'
                           : isCompleted
-                            ? isCompactDot
-                              ? '#a7f3d0'
-                              : '#6ee7b7'
-                            : 'rgba(203, 213, 225, 0.9)',
+                            ? 'rgba(110, 231, 183, 0.7)'
+                            : 'rgba(148, 163, 184, 0.35)',
                   }}
-                  className={`group rounded-full text-[10.5px] font-bold whitespace-nowrap shadow-md border transition-all cursor-pointer select-none ${
+                  className={`group rounded-full text-[10px] font-semibold backdrop-blur-sm whitespace-nowrap shadow-md border transition-all cursor-pointer select-none ${
                     isCompactDot
                       ? 'px-1.5 py-0.5 flex items-center gap-1 hover:px-2.5'
                       : 'px-2.5 py-0.5'
                   } ${
-                    isSelected ? 'ring-2 ring-indigo-300/70' : 'hover:brightness-95'
+                    isSelected ? 'ring-2 ring-cyan-300/60' : 'hover:brightness-110'
                   }`}
                 >
                   {isCompactDot ? (
@@ -253,7 +262,7 @@ class SanctuaryErrorBoundary extends Component<
 }
 
 const SanctuaryFallback: React.FC<{ language: SanctuaryLanguage }> = ({ language }) => (
-  <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-center bg-slate-900/90 text-slate-200">
+  <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-center bg-slate-900/95 text-slate-200">
     <strong className="text-base">
       {language === 'ar'
         ? 'العرض ثلاثي الأبعاد غير متاح في هذا المتصفح'

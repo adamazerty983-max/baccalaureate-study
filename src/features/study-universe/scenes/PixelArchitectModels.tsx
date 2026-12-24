@@ -16,6 +16,15 @@ interface PixelArchitectElementProps {
   isCelebrating?: boolean;
 }
 
+// Unified PBR sci-fi material palette (zero toy gloss or neon oversaturation)
+const CERAMIC = '#d4dce6';
+const CERAMIC_ALT = '#b4c0ce';
+const SLATE = '#364252';
+const DARK_ALLOY = '#1d2530';
+const AMBER = '#d99536';
+const AMBER_GLOW = '#f4b54d';
+const CYAN_GLOW = '#38a8d8';
+
 const AnimatedStage: React.FC<{
   visible: boolean;
   initialSettled?: boolean;
@@ -28,14 +37,14 @@ const AnimatedStage: React.FC<{
     const g = groupRef.current;
     if (!g) return;
     const target = visible ? 1 : 0.001;
-    const speed = visible ? 7.5 : 10;
+    const speed = visible ? 7.0 : 10.0;
     const next = animVal.current + (target - animVal.current) * Math.min(1, 1 - Math.exp(-speed * delta));
     animVal.current = Math.abs(target - next) < 0.002 ? target : next;
 
     const s = Math.max(0.001, animVal.current);
     g.visible = visible || s > 0.01;
-    g.scale.set(0.92 + 0.08 * s, s, 0.92 + 0.08 * s);
-    g.position.y = (1 - s) * -0.06;
+    g.scale.set(0.94 + 0.06 * s, s, 0.94 + 0.06 * s);
+    g.position.y = (1 - s) * -0.05;
   });
 
   return (
@@ -45,10 +54,10 @@ const AnimatedStage: React.FC<{
   );
 };
 
-/** Gentle rising pixel chimney smoke / hearth steam. */
-const ChimneySmoke: React.FC<{ pos: [number, number, number]; color?: string }> = ({
+/** Subtle rising steam / exhaust puff for completed industrial fabricator stacks. */
+const VentVapor: React.FC<{ pos: [number, number, number]; color?: string }> = ({
   pos,
-  color = '#cbd5e1',
+  color = '#b8c8d9',
 }) => {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -56,14 +65,14 @@ const ChimneySmoke: React.FC<{ pos: [number, number, number]; color?: string }> 
     if (!g) return;
     const t = clock.getElapsedTime();
     for (let i = 0; i < g.children.length; i += 1) {
-      const cycle = (t * 0.42 + i * 0.33) % 1;
+      const cycle = (t * 0.35 + i * 0.33) % 1;
       const puff = g.children[i] as THREE.Mesh;
       puff.position.set(
-        Math.sin(t * 1.4 + i * 2) * 0.06 + cycle * 0.14,
-        cycle * 0.72,
-        Math.cos(t * 1.1 + i * 2) * 0.05
+        Math.sin(t * 1.1 + i * 2) * 0.04 + cycle * 0.12,
+        cycle * 0.62,
+        Math.cos(t * 0.9 + i * 2) * 0.04
       );
-      const s = 0.08 + cycle * 0.1;
+      const s = 0.065 + cycle * 0.09;
       puff.scale.setScalar(cycle > 0.85 ? s * ((1 - cycle) / 0.15) : s);
     }
   });
@@ -71,72 +80,43 @@ const ChimneySmoke: React.FC<{ pos: [number, number, number]; color?: string }> 
     <group ref={ref} position={pos}>
       {[0, 1, 2].map((i) => (
         <mesh key={i}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshBasicMaterial color={color} transparent opacity={0.62} />
+          <dodecahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial color={color} transparent opacity={0.36} roughness={1} />
         </mesh>
       ))}
     </group>
   );
 };
 
-/** Animated fountain water jets & sparkling droplets. */
-const FountainJetFX: React.FC = () => {
+/** Rotating restrained beacon beam for the armored Beacon / Defense Tower. */
+const RotatingBeaconBeam: React.FC<{ pos: [number, number, number]; color: string }> = ({ pos, color }) => {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    const g = ref.current;
-    if (!g) return;
-    const t = clock.getElapsedTime();
-    for (let i = 0; i < g.children.length; i += 1) {
-      const angle = (i / 6) * Math.PI * 2;
-      const cycle = (t * 1.6 + i * 0.16) % 1;
-      const drop = g.children[i] as THREE.Mesh;
-      const r = 0.06 + cycle * 0.28;
-      const y = 0.66 + Math.sin(cycle * Math.PI) * 0.34 - cycle * 0.28;
-      drop.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
-      drop.scale.setScalar(0.065 * (1 - cycle * 0.35));
-    }
-  });
-  return (
-    <group ref={ref}>
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <mesh key={i}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshBasicMaterial color={i % 2 === 0 ? '#bae6fd' : '#7dd3fc'} />
-        </mesh>
-      ))}
-    </group>
-  );
-};
-
-/** Rotating amber beacon beam for the Lighthouse. */
-const RotatingBeaconBeam: React.FC<{ pos: [number, number, number] }> = ({ pos }) => {
-  const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    if (ref.current) ref.current.rotation.y = clock.getElapsedTime() * 1.25;
+    if (ref.current) ref.current.rotation.y = clock.getElapsedTime() * 0.85;
   });
   return (
     <group ref={ref} position={pos}>
-      <mesh position={[0.75, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-        <coneGeometry args={[0.32, 1.35, 6, 1, true]} />
-        <meshBasicMaterial color="#fde68a" transparent opacity={0.28} side={THREE.DoubleSide} />
+      <mesh position={[0.68, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
+        <coneGeometry args={[0.26, 1.25, 8, 1, true]} />
+        <meshBasicMaterial color={color} transparent opacity={0.16} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
-      <mesh position={[-0.75, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <coneGeometry args={[0.32, 1.35, 6, 1, true]} />
-        <meshBasicMaterial color="#fde68a" transparent opacity={0.28} side={THREE.DoubleSide} />
+      <mesh position={[-0.68, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <coneGeometry args={[0.26, 1.25, 8, 1, true]} />
+        <meshBasicMaterial color={color} transparent opacity={0.16} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
     </group>
   );
 };
 
-/** Rotating radar ring / dome turret for Tower & Observatory. */
-const RotatingTurret: React.FC<{ pos: [number, number, number]; speed?: number; children: React.ReactNode }> = ({
-  pos,
-  speed = 0.45,
-  children,
-}) => {
+const RotatingTurret: React.FC<{
+  pos: [number, number, number];
+  speed?: number;
+  active?: boolean;
+  children: React.ReactNode;
+}> = ({ pos, speed = 0.35, active = true, children }) => {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    if (ref.current) ref.current.rotation.y = clock.getElapsedTime() * speed;
+    if (ref.current && active) ref.current.rotation.y = clock.getElapsedTime() * speed;
   });
   return (
     <group ref={ref} position={pos}>
@@ -145,7 +125,163 @@ const RotatingTurret: React.FC<{ pos: [number, number, number]; speed?: number; 
   );
 };
 
-/** In-scene celebratory pixel fireworks + shockwave ring when a building finishes! */
+/** Recessed framed airlock doorway + threshold steps. */
+const AirlockPortal: React.FC<{
+  pos: [number, number, number];
+  isComplete: boolean;
+  rotY?: number;
+}> = ({ pos, isComplete, rotY = 0 }) => {
+  const tex = useMemo(() => getPixelTextureSet(), []);
+  return (
+    <group position={pos} rotation={[0, rotY, 0]}>
+      {/* Outer beveled frame */}
+      <mesh castShadow receiveShadow>
+        <boxGeometry args={[0.42, 0.38, 0.14]} />
+        <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.68} />
+      </mesh>
+      {/* Recessed dark threshold / glowing interior */}
+      <mesh position={[0, -0.02, 0.055]}>
+        <boxGeometry args={[0.26, 0.28, 0.05]} />
+        <meshStandardMaterial
+          map={isComplete ? tex.windowGlow : tex.windowDark}
+          emissive={isComplete ? AMBER_GLOW : '#000000'}
+          emissiveIntensity={isComplete ? 0.55 : 0}
+          roughness={0.3}
+        />
+      </mesh>
+      {/* Overhead amber safety lintel */}
+      <mesh position={[0, 0.15, 0.075]}>
+        <boxGeometry args={[0.28, 0.035, 0.03]} />
+        <meshStandardMaterial
+          color={AMBER}
+          emissive={isComplete ? AMBER_GLOW : '#000000'}
+          emissiveIntensity={isComplete ? 0.45 : 0}
+        />
+      </mesh>
+      {/* Access threshold step */}
+      <mesh position={[0, -0.2, 0.14]} receiveShadow>
+        <boxGeometry args={[0.44, 0.04, 0.16]} />
+        <meshStandardMaterial color={CERAMIC_ALT} roughness={0.65} metalness={0.25} />
+      </mesh>
+    </group>
+  );
+};
+
+/** Angled braced solar panel wing mounted on steel struts. */
+const SolarWing: React.FC<{
+  pos: [number, number, number];
+  rotY?: number;
+  tilt?: number;
+}> = ({ pos, rotY = 0, tilt = 0.48 }) => {
+  const tex = useMemo(() => getPixelTextureSet(), []);
+  return (
+    <group position={pos} rotation={[0, rotY, 0]}>
+      {/* Vertical steel support strut */}
+      <mesh position={[0, 0.18, 0]} castShadow>
+        <cylinderGeometry args={[0.04, 0.055, 0.36, 6]} />
+        <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.72} />
+      </mesh>
+      {/* Tilted frame & photovoltaic cells */}
+      <group position={[0, 0.36, 0]} rotation={[tilt, 0, 0]}>
+        <mesh castShadow receiveShadow>
+          <boxGeometry args={[0.46, 0.035, 0.36]} />
+          <meshStandardMaterial color={SLATE} roughness={0.4} metalness={0.7} />
+        </mesh>
+        <mesh position={[0, 0.02, 0]}>
+          <boxGeometry args={[0.42, 0.015, 0.32]} />
+          <meshStandardMaterial
+            map={tex.solarPanel}
+            roughness={0.24}
+            metalness={0.48}
+          />
+        </mesh>
+      </group>
+    </group>
+  );
+};
+
+/** Ribbed geodesic dome assembly with structural meridian arches. */
+const GeodesicDome: React.FC<{
+  pos: [number, number, number];
+  radius: number;
+  isComplete: boolean;
+}> = ({ pos, radius, isComplete }) => {
+  const tex = useMemo(() => getPixelTextureSet(), []);
+  return (
+    <group position={pos}>
+      {/* Base collar ring */}
+      <mesh position={[0, 0.04, 0]} castShadow>
+        <cylinderGeometry args={[radius * 1.03, radius * 1.08, 0.1, 12]} />
+        <meshStandardMaterial color={SLATE} roughness={0.45} metalness={0.65} />
+      </mesh>
+      {/* Translucent glazing dome */}
+      <mesh position={[0, 0.07, 0]} castShadow>
+        <sphereGeometry args={[radius, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
+        <meshStandardMaterial
+          map={tex.domeGlass}
+          color="#6cb3d9"
+          emissive={isComplete ? '#1a5a7a' : '#000000'}
+          emissiveIntensity={isComplete ? 0.35 : 0}
+          roughness={0.22}
+          metalness={0.35}
+          transparent
+          opacity={0.86}
+        />
+      </mesh>
+      {/* Structural meridian ribs */}
+      {[0, Math.PI / 3, (Math.PI * 2) / 3].map((ang, i) => (
+        <mesh key={i} position={[0, 0.07, 0]} rotation={[0, ang, 0]}>
+          <torusGeometry args={[radius * 1.01, 0.018, 4, 16, Math.PI]} />
+          <meshStandardMaterial color={CERAMIC_ALT} roughness={0.42} metalness={0.55} />
+        </mesh>
+      ))}
+      {/* Warm inner research core visible through glass */}
+      <mesh position={[0, radius * 0.36, 0]}>
+        <octahedronGeometry args={[radius * 0.32, 0]} />
+        <meshStandardMaterial
+          color={isComplete ? AMBER_GLOW : CYAN_GLOW}
+          emissive={isComplete ? AMBER_GLOW : CYAN_GLOW}
+          emissiveIntensity={isComplete ? 0.75 : 0.28}
+          roughness={0.3}
+          flatShading
+        />
+      </mesh>
+    </group>
+  );
+};
+
+/** Concave ribbed parabolic dish with tripod feed horn. */
+const ParabolicDish: React.FC<{ pos: [number, number, number]; scale?: number }> = ({
+  pos,
+  scale = 1,
+}) => (
+  <group position={pos} scale={scale}>
+    <mesh position={[0, 0.12, 0]} castShadow>
+      <cylinderGeometry args={[0.14, 0.2, 0.24, 8]} />
+      <meshStandardMaterial color={SLATE} roughness={0.42} metalness={0.72} />
+    </mesh>
+    <group position={[0, 0.32, 0]} rotation={[0.58, 0, 0]}>
+      <mesh castShadow>
+        <coneGeometry args={[0.42, 0.18, 12, 1, true]} />
+        <meshStandardMaterial color={CERAMIC} roughness={0.38} metalness={0.32} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, -0.09, 0]}>
+        <cylinderGeometry args={[0.08, 0.11, 0.08, 8]} />
+        <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.7} />
+      </mesh>
+      <mesh position={[0, 0.12, 0]}>
+        <cylinderGeometry args={[0.015, 0.025, 0.34, 6]} />
+        <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.3, 0]}>
+        <sphereGeometry args={[0.055, 8, 6]} />
+        <meshStandardMaterial color={CYAN_GLOW} emissive={CYAN_GLOW} emissiveIntensity={0.9} />
+      </mesh>
+    </group>
+  </group>
+);
+
+/** In-scene celebratory burst when a building finishes. */
 const CompletionBurstFX: React.FC = () => {
   const particlesRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
@@ -154,14 +290,14 @@ const CompletionBurstFX: React.FC = () => {
 
   const particles = useMemo(
     () =>
-      Array.from({ length: 18 }, (_, i) => {
-        const angle = (i / 18) * Math.PI * 2;
-        const speed = 0.65 + (i % 4) * 0.25;
+      Array.from({ length: 16 }, (_, i) => {
+        const angle = (i / 16) * Math.PI * 2;
+        const speed = 0.6 + (i % 4) * 0.22;
         return {
           vx: Math.cos(angle) * speed,
           vz: Math.sin(angle) * speed,
-          vy: 1.15 + (i % 3) * 0.45,
-          color: ['#fbbf24', '#38bdf8', '#34d399', '#f472b6', '#fef08a'][i % 5],
+          vy: 1.05 + (i % 3) * 0.4,
+          color: ['#f4b54d', '#38a8d8', '#48b896', '#e2e8f0'][i % 4],
         };
       }),
     []
@@ -170,122 +306,83 @@ const CompletionBurstFX: React.FC = () => {
   useFrame(({ clock }) => {
     if (startTimeRef.current === null) startTimeRef.current = clock.getElapsedTime();
     const age = clock.getElapsedTime() - startTimeRef.current;
-    const t = Math.min(age / 3.0, 1);
+    const t = Math.min(age / 2.8, 1);
 
     if (particlesRef.current) {
       for (let i = 0; i < particlesRef.current.children.length; i += 1) {
         const p = particles[i];
         const m = particlesRef.current.children[i] as THREE.Mesh;
         m.position.set(
-          p.vx * age * 0.9,
-          0.95 + p.vy * age - 0.62 * age * age,
-          p.vz * age * 0.9
+          p.vx * age * 0.85,
+          0.9 + p.vy * age - 0.6 * age * age,
+          p.vz * age * 0.85
         );
-        m.rotation.set(age * 4, age * 3, 0);
-        const s = Math.max(0.001, (1 - t) * 0.14);
-        m.scale.setScalar(s);
+        m.rotation.set(age * 3.5, age * 2.5, 0);
+        m.scale.setScalar(Math.max(0.001, (1 - t) * 0.11));
       }
     }
 
     if (ringRef.current) {
-      const ringScale = 0.5 + t * 2.1;
+      const ringScale = 0.5 + t * 1.9;
       ringRef.current.scale.set(ringScale, 1, ringScale);
       const mat = ringRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = Math.max(0, (1 - t) * 0.72);
+      mat.opacity = Math.max(0, (1 - t) * 0.6);
     }
 
     if (lightRef.current) {
-      lightRef.current.intensity = Math.max(0, (1 - t) * 4.5);
+      lightRef.current.intensity = Math.max(0, (1 - t) * 3.5);
     }
   });
 
   return (
     <group>
       <mesh ref={ringRef} position={[0, 0.12, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.68, 0.86, 16]} />
-        <meshBasicMaterial color="#fde68a" transparent opacity={0.72} side={THREE.DoubleSide} />
+        <ringGeometry args={[0.66, 0.82, 24]} />
+        <meshBasicMaterial color={AMBER_GLOW} transparent opacity={0.6} side={THREE.DoubleSide} />
       </mesh>
       <group ref={particlesRef}>
         {particles.map((p, idx) => (
           <mesh key={idx}>
-            <boxGeometry args={[1, 1, 1]} />
+            <octahedronGeometry args={[1, 0]} />
             <meshBasicMaterial color={p.color} />
           </mesh>
         ))}
       </group>
-      <pointLight ref={lightRef} position={[0, 1.4, 0.2]} intensity={4.5} distance={6.5} color="#fde68a" />
+      <pointLight ref={lightRef} position={[0, 1.3, 0.2]} intensity={3.5} distance={5.5} color={AMBER_GLOW} />
     </group>
   );
 };
 
-/** Sci-Fi Holographic Laser Construction FX: Wireframe Blueprint Cube, Laser Ring & Floating Builder Bot. */
+/** Subtle holographic wireframe & scanning beam active only while Focus/live build runs. */
 const ActiveConstructionFX: React.FC<{ pct: number; isNight: boolean; laserColor?: string }> = ({
   pct,
   isNight,
-  laserColor = '#38bdf8',
+  laserColor = CYAN_GLOW,
 }) => {
   const holoRingRef = useRef<THREE.Mesh>(null);
-  const holoWireRef = useRef<THREE.Mesh>(null);
   const botRef = useRef<THREE.Group>(null);
-  const sparksRef = useRef<THREE.Group>(null);
   const tex = useMemo(() => getPixelTextureSet(), []);
-
-  const sparks = useMemo(
-    () => [
-      { x: -0.34, z: 0.28, phase: 0.0, speed: 0.72, color: laserColor },
-      { x: 0.36, z: -0.22, phase: 1.4, speed: 0.6, color: '#bae6fd' },
-      { x: 0.12, z: 0.38, phase: 2.7, speed: 0.85, color: '#fbbf24' },
-      { x: -0.22, z: -0.32, phase: 3.9, speed: 0.68, color: laserColor },
-      { x: 0.0, z: 0.05, phase: 4.8, speed: 0.9, color: laserColor },
-      { x: 0.42, z: 0.26, phase: 5.5, speed: 0.62, color: '#fbbf24' },
-    ],
-    [laserColor]
-  );
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (holoRingRef.current) {
-      holoRingRef.current.position.y = 0.7 + Math.sin(t * 2.2) * 0.28;
-      holoRingRef.current.rotation.z = t * 0.9;
-    }
-    if (holoWireRef.current) {
-      holoWireRef.current.rotation.y = t * 0.22;
+      holoRingRef.current.position.y = 0.65 + Math.sin(t * 2.0) * 0.25;
+      holoRingRef.current.rotation.z = t * 0.6;
     }
     if (botRef.current) {
-      const ang = -t * 1.45;
-      botRef.current.position.set(Math.cos(ang) * 0.78, 1.08 + Math.sin(t * 3.4) * 0.1, Math.sin(ang) * 0.78);
+      const ang = -t * 1.15;
+      botRef.current.position.set(Math.cos(ang) * 0.82, 1.1 + Math.sin(t * 2.8) * 0.08, Math.sin(ang) * 0.82);
       botRef.current.rotation.y = -ang + Math.PI * 0.5;
-    }
-    if (sparksRef.current) {
-      const children = sparksRef.current.children;
-      for (let i = 0; i < children.length; i += 1) {
-        const s = sparks[i];
-        const child = children[i] as THREE.Mesh;
-        const cycle = (t * s.speed + s.phase) % 1;
-        child.position.set(
-          s.x + Math.sin(t * 2.4 + s.phase) * 0.05,
-          0.25 + cycle * 1.25,
-          s.z + Math.cos(t * 2.4 + s.phase) * 0.05
-        );
-        child.scale.setScalar(Math.max(0.01, Math.sin(cycle * Math.PI)));
-      }
     }
   });
 
-  const coreHeight = Math.max(0.08, 0.08 + pct * 0.72);
+  const coreHeight = Math.max(0.08, 0.08 + pct * 0.68);
 
   return (
     <group>
-      {/* Translucent Holographic Wireframe Projection Envelope */}
-      <mesh ref={holoWireRef} position={[0, 0.68, -0.02]}>
-        <boxGeometry args={[1.18, 0.96, 1.18]} />
-        <meshBasicMaterial color={laserColor} wireframe transparent opacity={0.5} />
-      </mesh>
-
-      {/* Scanning Laser Ring */}
-      <mesh ref={holoRingRef} position={[0, 0.7, -0.02]} rotation={[Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.56, 0.66, 8]} />
-        <meshBasicMaterial color={laserColor} transparent opacity={0.82} side={THREE.DoubleSide} />
+      <mesh ref={holoRingRef} position={[0, 0.65, -0.02]} rotation={[Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.58, 0.64, 8]} />
+        <meshBasicMaterial color={laserColor} transparent opacity={0.65} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
 
       {/* Corner Laser Emitters */}
@@ -296,56 +393,56 @@ const ActiveConstructionFX: React.FC<{ pct: number; isNight: boolean; laserColor
         [0.72, 0.72],
       ].map(([ex, ez], i) => (
         <group key={`emit-${i}`} position={[ex, 0.22, ez]}>
-          <mesh><boxGeometry args={[0.09, 0.24, 0.09]} /><meshLambertMaterial color="#334155" /></mesh>
-          <mesh position={[0, 0.16, 0]}><boxGeometry args={[0.07, 0.08, 0.07]} /><meshBasicMaterial color={laserColor} /></mesh>
+          <mesh>
+            <boxGeometry args={[0.08, 0.22, 0.08]} />
+            <meshStandardMaterial color={SLATE} roughness={0.45} metalness={0.7} />
+          </mesh>
+          <mesh position={[0, 0.14, 0]}>
+            <boxGeometry args={[0.06, 0.06, 0.06]} />
+            <meshBasicMaterial color={laserColor} />
+          </mesh>
         </group>
       ))}
 
-      {/* Rising Inner Titanium Core during early build */}
-      {pct < 0.48 && (
+      {pct < 0.45 && (
         <mesh position={[0, 0.14 + coreHeight * 0.5, -0.04]} castShadow receiveShadow>
-          <boxGeometry args={[0.78, coreHeight, 0.74]} />
-          <meshLambertMaterial map={tex.techWhite} color="#cbd5e1" />
+          <boxGeometry args={[0.74, coreHeight, 0.7]} />
+          <meshStandardMaterial map={tex.wallPanel} roughness={0.58} metalness={0.22} />
         </mesh>
       )}
 
-      {/* Orbiting Floating Helper Laser Drone */}
+      {/* Orbiting helper assembly drone */}
       <group ref={botRef}>
-        <mesh castShadow><boxGeometry args={[0.2, 0.12, 0.22]} /><meshLambertMaterial color="#f8fafc" /></mesh>
-        <mesh position={[0, -0.08, 0]}><boxGeometry args={[0.14, 0.04, 0.14]} /><meshBasicMaterial color={laserColor} /></mesh>
-        <mesh position={[0, -0.34, 0]}><cylinderGeometry args={[0.015, 0.04, 0.48, 6]} /><meshBasicMaterial color={laserColor} transparent opacity={0.7} /></mesh>
-      </group>
-
-      {/* Plasma Welding Sparks */}
-      <group ref={sparksRef}>
-        {sparks.map((m, idx) => (
-          <mesh key={`mote-${idx}`} position={[m.x, 0.4, m.z]}>
-            <boxGeometry args={[0.055, 0.055, 0.055]} />
-            <meshBasicMaterial color={m.color} />
-          </mesh>
-        ))}
+        <mesh castShadow>
+          <boxGeometry args={[0.18, 0.1, 0.2]} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.45} metalness={0.35} />
+        </mesh>
+        <mesh position={[0, -0.07, 0]}>
+          <boxGeometry args={[0.12, 0.03, 0.12]} />
+          <meshBasicMaterial color={laserColor} />
+        </mesh>
+        <mesh position={[0, -0.32, 0]}>
+          <cylinderGeometry args={[0.014, 0.035, 0.45, 6]} />
+          <meshBasicMaterial color={laserColor} transparent opacity={0.52} />
+        </mesh>
       </group>
 
       <pointLight
-        position={[0, 1.35, 0.25]}
-        intensity={isNight ? 2.4 : 0.9}
-        distance={4.2}
+        position={[0, 1.3, 0.2]}
+        intensity={isNight ? 2.0 : 0.7}
+        distance={3.8}
         color={laserColor}
       />
     </group>
   );
 };
 
-/**
- * Inspiration Sci-Fi Space Robotic Assembly Arm & Orbital Plasma Laser Crane!
- * Replaces traditional ground cranes with an articulated titanium-white & amber robotic
- * constructor arm gripping a cyan laser emitter + scanning projection beam.
- */
+/** Articulated ceramic-and-slate robotic assembly arm (active ONLY while building). */
 export const DetailedPixelCrane: React.FC<{
   isNight: boolean;
   isActive: boolean;
   laserColor?: string;
-}> = ({ isNight, isActive, laserColor = '#38bdf8' }) => {
+}> = ({ isNight, isActive, laserColor = CYAN_GLOW }) => {
   const turretRef = useRef<THREE.Group>(null);
   const lowerArmRef = useRef<THREE.Group>(null);
   const upperArmRef = useRef<THREE.Group>(null);
@@ -356,106 +453,93 @@ export const DetailedPixelCrane: React.FC<{
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (turretRef.current) {
-      turretRef.current.rotation.y = isActive ? -0.68 + Math.sin(t * 0.65) * 0.34 : -0.75;
+      turretRef.current.rotation.y = isActive ? -0.68 + Math.sin(t * 0.58) * 0.3 : -0.75;
     }
     if (lowerArmRef.current) {
-      lowerArmRef.current.rotation.z = isActive ? -0.26 + Math.sin(t * 0.9) * 0.08 : -0.2;
+      lowerArmRef.current.rotation.z = isActive ? -0.26 + Math.sin(t * 0.85) * 0.07 : -0.2;
     }
     if (upperArmRef.current) {
-      upperArmRef.current.rotation.z = isActive ? -0.72 + Math.cos(t * 0.95) * 0.12 : -0.82;
+      upperArmRef.current.rotation.z = isActive ? -0.72 + Math.cos(t * 0.9) * 0.1 : -0.82;
     }
     if (wristRef.current) {
-      wristRef.current.rotation.z = isActive ? -0.5 + Math.sin(t * 1.4) * 0.15 : -0.55;
+      wristRef.current.rotation.z = isActive ? -0.5 + Math.sin(t * 1.25) * 0.12 : -0.55;
     }
     if (laserBeamRef.current) {
       laserBeamRef.current.visible = isActive;
-      const pulse = 0.85 + Math.sin(t * 9) * 0.2;
+      const pulse = 0.88 + Math.sin(t * 8) * 0.16;
       laserBeamRef.current.scale.set(pulse, 1, pulse);
     }
   });
 
-  const whiteArmor = '#f1f5f9';
-  const amberTrim = '#f59e0b';
-  const darkAlloy = '#334155';
-
   return (
-    <group position={[-0.95, 0.08, 0.88]} scale={1.15}>
-      {/* Armored Octagonal Robotic Crane Pedestal */}
+    <group position={[-0.95, 0.08, 0.86]} scale={1.12}>
       <mesh position={[0, 0.07, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.34, 0.4, 0.14, 8]} />
-        <meshLambertMaterial color={darkAlloy} />
+        <cylinderGeometry args={[0.32, 0.38, 0.14, 8]} />
+        <meshStandardMaterial color={DARK_ALLOY} roughness={0.48} metalness={0.72} flatShading />
       </mesh>
-      <mesh position={[0, 0.16, 0]} castShadow>
-        <cylinderGeometry args={[0.28, 0.32, 0.08, 8]} />
-        <meshLambertMaterial map={tex.hazardStripe} />
+      <mesh position={[0, 0.15, 0]} castShadow>
+        <cylinderGeometry args={[0.26, 0.3, 0.07, 8]} />
+        <meshStandardMaterial map={tex.hazardStripe} roughness={0.55} metalness={0.3} />
       </mesh>
 
-      {/* Rotating Turret Housing with Glowing Cyan Gyro Collar */}
-      <group ref={turretRef} position={[0, 0.25, 0]}>
+      <group ref={turretRef} position={[0, 0.24, 0]}>
         <mesh castShadow>
-          <cylinderGeometry args={[0.22, 0.24, 0.16, 8]} />
-          <meshLambertMaterial color={whiteArmor} />
+          <cylinderGeometry args={[0.2, 0.22, 0.15, 8]} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.46} metalness={0.28} />
         </mesh>
-        <mesh position={[0, 0.04, 0]}>
-          <cylinderGeometry args={[0.23, 0.23, 0.04, 8]} />
-          <meshBasicMaterial color={isActive ? '#38bdf8' : '#64748b'} />
+        <mesh position={[0, 0.035, 0]}>
+          <cylinderGeometry args={[0.21, 0.21, 0.03, 8]} />
+          <meshStandardMaterial
+            color={isActive ? CYAN_GLOW : '#59687a'}
+            emissive={isActive ? CYAN_GLOW : '#000000'}
+            emissiveIntensity={isActive ? 0.85 : 0}
+          />
         </mesh>
 
-        {/* Heavy Lower Robotic Arm Boom */}
         <group ref={lowerArmRef} position={[0, 0.1, 0]}>
-          <mesh position={[0, 0.44, 0]} castShadow>
-            <boxGeometry args={[0.17, 0.88, 0.17]} />
-            <meshLambertMaterial color={amberTrim} />
+          <mesh position={[0, 0.42, 0]} castShadow>
+            <boxGeometry args={[0.15, 0.84, 0.15]} />
+            <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.28} />
           </mesh>
-          <mesh position={[0, 0.44, 0]}>
-            <boxGeometry args={[0.2, 0.56, 0.1]} />
-            <meshLambertMaterial color={whiteArmor} />
+          <mesh position={[0, 0.42, 0]}>
+            <boxGeometry args={[0.18, 0.52, 0.09]} />
+            <meshStandardMaterial color={CERAMIC} roughness={0.46} metalness={0.22} />
           </mesh>
-          {/* Rear Hydraulic Counterweight Pod */}
-          <mesh position={[-0.14, 0.18, 0]} castShadow>
-            <boxGeometry args={[0.2, 0.24, 0.22]} />
-            <meshLambertMaterial color={darkAlloy} />
+          <mesh position={[-0.13, 0.17, 0]} castShadow>
+            <boxGeometry args={[0.18, 0.22, 0.2]} />
+            <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.72} />
           </mesh>
 
-          {/* Motorized Shoulder / Elbow Servo */}
-          <group position={[0, 0.88, 0]}>
+          <group position={[0, 0.84, 0]}>
             <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.12, 0.12, 0.24, 8]} />
-              <meshLambertMaterial color={darkAlloy} />
+              <cylinderGeometry args={[0.11, 0.11, 0.22, 8]} />
+              <meshStandardMaterial color={DARK_ALLOY} roughness={0.42} metalness={0.78} />
             </mesh>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.07, 0.07, 0.26, 8]} />
-              <meshBasicMaterial color={isActive ? '#38bdf8' : '#94a3b8'} />
-            </mesh>
-
-            {/* Articulated Forearm Boom reaching over the building site */}
             <group ref={upperArmRef}>
-              <mesh position={[0, 0.46, 0]} castShadow>
-                <boxGeometry args={[0.14, 0.92, 0.14]} />
-                <meshLambertMaterial color={whiteArmor} />
+              <mesh position={[0, 0.44, 0]} castShadow>
+                <boxGeometry args={[0.13, 0.88, 0.13]} />
+                <meshStandardMaterial color={CERAMIC} roughness={0.46} metalness={0.26} />
               </mesh>
-              <mesh position={[0, 0.46, 0]}>
-                <boxGeometry args={[0.16, 0.5, 0.07]} />
-                <meshLambertMaterial color={amberTrim} />
+              <mesh position={[0, 0.44, 0]}>
+                <boxGeometry args={[0.15, 0.46, 0.065]} />
+                <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.28} />
               </mesh>
-
-              {/* Plasma Laser Emitter Head & Vertical Holographic Beam */}
-              <group ref={wristRef} position={[0, 0.94, 0]}>
+              <group ref={wristRef} position={[0, 0.9, 0]}>
                 <mesh castShadow>
-                  <boxGeometry args={[0.18, 0.16, 0.18]} />
-                  <meshLambertMaterial color={darkAlloy} />
+                  <boxGeometry args={[0.16, 0.14, 0.16]} />
+                  <meshStandardMaterial color={DARK_ALLOY} roughness={0.45} metalness={0.75} />
                 </mesh>
-                <mesh position={[0, 0.1, 0]}>
-                  <boxGeometry args={[0.12, 0.1, 0.12]} />
-                  <meshBasicMaterial color={isNight ? laserColor : '#0ea5e9'} />
+                <mesh position={[0, 0.09, 0]}>
+                  <boxGeometry args={[0.1, 0.08, 0.1]} />
+                  <meshStandardMaterial
+                    color={laserColor}
+                    emissive={laserColor}
+                    emissiveIntensity={isNight ? 1.1 : 0.65}
+                  />
                 </mesh>
-                {/* Twin Servo Claws */}
-                <mesh position={[0.12, -0.04, 0.06]}><boxGeometry args={[0.12, 0.06, 0.04]} /><meshLambertMaterial color={amberTrim} /></mesh>
-                <mesh position={[0.12, -0.04, -0.06]}><boxGeometry args={[0.12, 0.06, 0.04]} /><meshLambertMaterial color={amberTrim} /></mesh>
-                {/* Downward Subject-Colored Laser Beam */}
-                <mesh ref={laserBeamRef} position={[0.24, -0.58, 0]} rotation={[0, 0, 0.35]}>
-                  <cylinderGeometry args={[0.025, 0.16, 1.15, 8]} />
-                  <meshBasicMaterial color={laserColor} transparent opacity={0.58} />
+                <mesh ref={laserBeamRef} position={[0.24, -0.56, 0]} rotation={[0, 0, 0.35]}>
+                  <cylinderGeometry args={[0.022, 0.13, 1.12, 8]} />
+                  <meshBasicMaterial color={laserColor} transparent opacity={0.45} depthWrite={false} />
                 </mesh>
               </group>
             </group>
@@ -466,7 +550,7 @@ export const DetailedPixelCrane: React.FC<{
   );
 };
 
-/** Signature unique architectural centerpiece rendered per `SanctuaryElementKind` (Stages 4–7). */
+/** Signature PBR architectural body per building family (Stages 4–6). */
 const SignatureBuildingBody: React.FC<{
   kind: SanctuaryElementKind;
   isComplete: boolean;
@@ -475,58 +559,82 @@ const SignatureBuildingBody: React.FC<{
   initialSettled: boolean;
 }> = ({ kind, isComplete, isNight, stage, initialSettled }) => {
   const tex = useMemo(() => getPixelTextureSet(), []);
-  const boatRef = useRef<THREE.Group>(null);
+  const shuttleRef = useRef<THREE.Group>(null);
 
   useFrame(({ clock }) => {
-    if (boatRef.current) {
-      const t = clock.getElapsedTime();
-      boatRef.current.position.y = 0.26 + Math.sin(t * 2.2) * 0.025;
-      boatRef.current.rotation.z = Math.sin(t * 1.4) * 0.04;
+    if (shuttleRef.current && isComplete) {
+      shuttleRef.current.position.y = 0.3 + Math.sin(clock.getElapsedTime() * 1.4) * 0.015;
     }
   });
 
-  const winMat = isComplete ? (
-    <meshBasicMaterial map={tex.windowCyan} />
+  const windowMat = isComplete ? (
+    <meshStandardMaterial
+      map={isNight ? tex.windowGlow : tex.windowCyan}
+      emissive={isNight ? AMBER_GLOW : CYAN_GLOW}
+      emissiveIntensity={isNight ? 0.65 : 0.25}
+      roughness={0.22}
+      metalness={0.35}
+    />
   ) : (
-    <meshLambertMaterial map={tex.windowDark} />
+    <meshStandardMaterial map={tex.windowDark} roughness={0.3} metalness={0.5} />
   );
 
-  const glowCyan = isComplete ? '#38bdf8' : '#1e293b';
-  const glowAmber = isComplete ? '#fbbf24' : '#475569';
-  const armorWhite = '#f1f5f9';
-  const darkSlate = '#334155';
-  const orangeTrim = '#f59e0b';
+  const glowAccent = isComplete ? CYAN_GLOW : '#3b4a5e';
 
   switch (kind) {
     case 'reactor':
     case 'desk':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Energy Center: Glowing Plasma Core Tower + Dual Tilted Solar Arrays */}
-          <mesh position={[0, 0.34, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.36, 0.42, 0.42, 8]} />
-            <meshLambertMaterial map={tex.techWhite} />
+          {/* Tapered armored plasma reactor core + 4 fins + twin braced solar wings */}
+          <mesh position={[0, 0.32, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.38, 0.48, 0.36, 8]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.5} metalness={0.24} flatShading />
           </mesh>
           <mesh position={[0, 0.78, 0]} castShadow>
-            <cylinderGeometry args={[0.2, 0.22, 0.56, 8]} />
-            <meshBasicMaterial color={glowCyan} />
+            <cylinderGeometry args={[0.19, 0.22, 0.6, 8]} />
+            <meshStandardMaterial
+              color={glowAccent}
+              emissive={isComplete ? CYAN_GLOW : '#000000'}
+              emissiveIntensity={isComplete ? 1.15 : 0}
+              roughness={0.2}
+              metalness={0.3}
+            />
           </mesh>
-          <mesh position={[0, 1.12, 0]} castShadow>
-            <cylinderGeometry args={[0.28, 0.28, 0.14, 8]} />
-            <meshLambertMaterial color={darkSlate} />
+          {/* 4 Structural vertical cooling buttresses */}
+          {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((a, i) => (
+            <mesh
+              key={i}
+              position={[Math.cos(a) * 0.29, 0.72, Math.sin(a) * 0.29]}
+              rotation={[0, -a, 0]}
+              castShadow
+            >
+              <boxGeometry args={[0.12, 0.72, 0.08]} />
+              <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.72} />
+            </mesh>
+          ))}
+          <mesh position={[0, 1.14, 0]} castShadow>
+            <cylinderGeometry args={[0.3, 0.26, 0.14, 8]} />
+            <meshStandardMaterial color={SLATE} roughness={0.42} metalness={0.7} flatShading />
           </mesh>
-          <mesh position={[0, 1.34, 0]}><boxGeometry args={[0.07, 0.34, 0.07]} /><meshLambertMaterial color="#cbd5e1" /></mesh>
-          <mesh position={[0, 1.54, 0]}><boxGeometry args={[0.12, 0.12, 0.12]} /><meshBasicMaterial color={glowCyan} /></mesh>
-          {/* Left & Right Angled Blue Solar Panels */}
-          <mesh position={[-0.56, 0.58, -0.05]} rotation={[0.42, 0.18, 0.28]} castShadow>
-            <boxGeometry args={[0.44, 0.05, 0.38]} />
-            <meshLambertMaterial map={tex.solarPanel} />
+          <mesh position={[0, 1.24, 0]}>
+            <cylinderGeometry args={[0.16, 0.16, 0.05, 8]} />
+            <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.3} />
           </mesh>
-          <mesh position={[0.56, 0.58, -0.05]} rotation={[0.42, -0.18, -0.28]} castShadow>
-            <boxGeometry args={[0.44, 0.05, 0.38]} />
-            <meshLambertMaterial map={tex.solarPanel} />
+          <mesh position={[0, 1.44, 0]}>
+            <cylinderGeometry args={[0.025, 0.04, 0.36, 6]} />
+            <meshStandardMaterial color={CERAMIC_ALT} roughness={0.4} metalness={0.65} />
           </mesh>
-          <mesh position={[0, 0.28, 0.42]}>{<boxGeometry args={[0.32, 0.2, 0.04]} />}{winMat}</mesh>
+          <mesh position={[0, 1.64, 0]}>
+            <sphereGeometry args={[0.06, 8, 6]} />
+            <meshStandardMaterial color={glowAccent} emissive={glowAccent} emissiveIntensity={isComplete ? 1.1 : 0.2} />
+          </mesh>
+          <AirlockPortal pos={[0, 0.28, 0.44]} isComplete={isComplete} />
+          {/* Stage 5+: Twin braced angled photovoltaic wings */}
+          <AnimatedStage visible={stage >= 5} initialSettled={initialSettled}>
+            <SolarWing pos={[-0.58, 0.14, -0.02]} rotY={0.22} tilt={0.42} />
+            <SolarWing pos={[0.58, 0.14, -0.02]} rotY={-0.22} tilt={0.42} />
+          </AnimatedStage>
         </AnimatedStage>
       );
 
@@ -535,32 +643,41 @@ const SignatureBuildingBody: React.FC<{
     case 'greenhouse':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Research Lab: Faceted Blue Glass Geodesic Dome + White Annexes + Dish */}
-          <mesh position={[0, 0.34, -0.04]} castShadow receiveShadow>
-            <boxGeometry args={[1.2, 0.42, 1.02]} />
-            <meshLambertMaterial map={tex.techWhite} />
+          {/* Stepped octagonal research laboratory with ribbed geodesic dome */}
+          <mesh position={[0, 0.32, -0.04]} castShadow receiveShadow>
+            <boxGeometry args={[1.2, 0.38, 1.0]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.5} metalness={0.2} />
           </mesh>
-          <mesh position={[0, 0.62, -0.04]} castShadow>
-            <cylinderGeometry args={[0.46, 0.52, 0.22, 8]} />
-            <meshLambertMaterial color={armorWhite} />
+          <mesh position={[-0.58, 0.34, -0.04]} castShadow>
+            <boxGeometry args={[0.08, 0.42, 0.88]} />
+            <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.68} />
           </mesh>
-          <mesh position={[0, 0.8, -0.04]} castShadow>
-            <sphereGeometry args={[0.46, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-            <meshLambertMaterial map={tex.domeGlass} transparent opacity={0.88} />
+          <mesh position={[0.58, 0.34, -0.04]} castShadow>
+            <boxGeometry args={[0.08, 0.42, 0.88]} />
+            <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.68} />
           </mesh>
-          <mesh position={[0, 0.72, -0.04]}>
-            <boxGeometry args={[0.24, 0.2, 0.24]} />
-            <meshBasicMaterial color={glowCyan} />
+          <AirlockPortal pos={[0, 0.28, 0.48]} isComplete={isComplete} />
+          <mesh position={[0.63, 0.34, -0.04]}>
+            <boxGeometry args={[0.025, 0.16, 0.44]} />
+            {windowMat}
           </mesh>
-          {/* Glowing Front Airlock & Side Bay Windows */}
-          <mesh position={[0, 0.3, 0.48]}>{<boxGeometry args={[0.38, 0.28, 0.04]} />}{winMat}</mesh>
-          <mesh position={[0.61, 0.34, -0.04]}>{<boxGeometry args={[0.04, 0.2, 0.46]} />}{winMat}</mesh>
-          <mesh position={[-0.61, 0.34, -0.04]}>{<boxGeometry args={[0.04, 0.2, 0.46]} />}{winMat}</mesh>
-          {/* Rooftop Science Dish & Beacon */}
-          <mesh position={[0.42, 0.68, -0.34]}><boxGeometry args={[0.08, 0.28, 0.08]} /><meshLambertMaterial color={darkSlate} /></mesh>
-          <mesh position={[0.42, 0.84, -0.34]} rotation={[0.45, -0.4, 0]}><cylinderGeometry args={[0.2, 0.06, 0.1, 8]} /><meshLambertMaterial color={armorWhite} /></mesh>
-          <mesh position={[-0.44, 0.72, -0.34]}><boxGeometry args={[0.08, 0.36, 0.08]} /><meshLambertMaterial color={darkSlate} /></mesh>
-          <mesh position={[-0.44, 0.94, -0.34]}><boxGeometry args={[0.12, 0.12, 0.12]} /><meshBasicMaterial color={glowAmber} /></mesh>
+          <mesh position={[-0.63, 0.34, -0.04]}>
+            <boxGeometry args={[0.025, 0.16, 0.44]} />
+            {windowMat}
+          </mesh>
+          {/* Stage 5+: Geodesic dome + rooftop telemetry dish */}
+          <AnimatedStage visible={stage >= 5} initialSettled={initialSettled}>
+            <GeodesicDome pos={[-0.04, 0.52, -0.04]} radius={0.44} isComplete={isComplete} />
+            <ParabolicDish pos={[0.45, 0.52, -0.34]} scale={0.65} />
+            <mesh position={[-0.45, 0.72, -0.34]}>
+              <cylinderGeometry args={[0.022, 0.035, 0.42, 6]} />
+              <meshStandardMaterial color={SLATE} roughness={0.42} metalness={0.72} />
+            </mesh>
+            <mesh position={[-0.45, 0.96, -0.34]}>
+              <boxGeometry args={[0.08, 0.08, 0.08]} />
+              <meshStandardMaterial color={AMBER_GLOW} emissive={AMBER_GLOW} emissiveIntensity={isComplete ? 0.9 : 0.2} />
+            </mesh>
+          </AnimatedStage>
         </AnimatedStage>
       );
 
@@ -569,27 +686,66 @@ const SignatureBuildingBody: React.FC<{
     case 'lodge':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Multi-Tier Sci-Fi Crew Habitat Module with Cyan Windows & Mini Dome */}
-          <mesh position={[0, 0.42, -0.04]} castShadow receiveShadow>
-            <boxGeometry args={[1.22, 0.56, 0.98]} />
-            <meshLambertMaterial map={tex.techWhite} />
+          {/* Multi-wing chamfered crew habitat inspired by Mars diorama + Sci-Fi Asset Sheet */}
+          <mesh position={[0, 0.42, -0.06]} castShadow receiveShadow>
+            <boxGeometry args={[1.22, 0.54, 0.96]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.5} metalness={0.18} />
           </mesh>
-          {/* Amber Structural Ribs */}
-          <mesh position={[-0.6, 0.44, 0.46]} castShadow><boxGeometry args={[0.12, 0.56, 0.12]} /><meshLambertMaterial color={orangeTrim} /></mesh>
-          <mesh position={[0.6, 0.44, 0.46]} castShadow><boxGeometry args={[0.12, 0.56, 0.12]} /><meshLambertMaterial color={orangeTrim} /></mesh>
-          {/* Panoramic Windows & Illuminated Airlock */}
-          <mesh position={[0, 0.34, 0.46]}>{<boxGeometry args={[0.32, 0.36, 0.04]} />}{winMat}</mesh>
-          <mesh position={[-0.36, 0.46, 0.46]}>{<boxGeometry args={[0.22, 0.18, 0.04]} />}{winMat}</mesh>
-          <mesh position={[0.36, 0.46, 0.46]}>{<boxGeometry args={[0.22, 0.18, 0.04]} />}{winMat}</mesh>
-          <mesh position={[0.62, 0.44, -0.04]}>{<boxGeometry args={[0.04, 0.22, 0.46]} />}{winMat}</mesh>
-          {/* Upper Habitat Deck + Mini Observation Dome */}
-          <mesh position={[0, 0.78, -0.08]} castShadow><boxGeometry args={[0.92, 0.18, 0.76]} /><meshLambertMaterial color={darkSlate} /></mesh>
-          <mesh position={[-0.14, 0.96, -0.08]} castShadow>
-            <sphereGeometry args={[0.28, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
-            <meshLambertMaterial map={tex.domeGlass} />
+          {/* Corner structural amber-trimmed buttresses */}
+          {[
+            [-0.58, -0.48],
+            [0.58, -0.48],
+            [-0.58, 0.36],
+            [0.58, 0.36],
+          ].map(([bx, bz], i) => (
+            <mesh key={i} position={[bx, 0.42, bz]} castShadow>
+              <boxGeometry args={[0.1, 0.56, 0.1]} />
+              <meshStandardMaterial color={i >= 2 ? AMBER : SLATE} roughness={0.46} metalness={0.45} />
+            </mesh>
+          ))}
+          {/* Recessed panoramic amber/cyan viewports */}
+          <mesh position={[-0.38, 0.46, 0.43]}>
+            <boxGeometry args={[0.24, 0.17, 0.025]} />
+            {windowMat}
           </mesh>
-          <mesh position={[0.34, 1.05, -0.2]}><boxGeometry args={[0.06, 0.42, 0.06]} /><meshLambertMaterial color="#cbd5e1" /></mesh>
-          <mesh position={[0.34, 1.3, -0.2]}><boxGeometry args={[0.11, 0.11, 0.11]} /><meshBasicMaterial color={glowCyan} /></mesh>
+          <mesh position={[0.38, 0.46, 0.43]}>
+            <boxGeometry args={[0.24, 0.17, 0.025]} />
+            {windowMat}
+          </mesh>
+          <mesh position={[0.62, 0.44, -0.06]}>
+            <boxGeometry args={[0.025, 0.18, 0.46]} />
+            {windowMat}
+          </mesh>
+          <AirlockPortal pos={[0, 0.3, 0.44]} isComplete={isComplete} />
+          {/* Side life-support tank & connecting pipe */}
+          <mesh position={[-0.72, 0.36, -0.1]} castShadow>
+            <cylinderGeometry args={[0.1, 0.1, 0.38, 8]} />
+            <meshStandardMaterial color={CERAMIC_ALT} roughness={0.42} metalness={0.55} />
+          </mesh>
+          <mesh position={[-0.64, 0.42, -0.1]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.03, 0.03, 0.16, 6]} />
+            <meshStandardMaterial color={SLATE} roughness={0.45} metalness={0.7} />
+          </mesh>
+          {/* Stage 5+: Roof deck, railing, HVAC vents, observation dome & mast */}
+          <AnimatedStage visible={stage >= 5} initialSettled={initialSettled}>
+            <mesh position={[0, 0.74, -0.08]} castShadow>
+              <boxGeometry args={[1.08, 0.12, 0.84]} />
+              <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.68} />
+            </mesh>
+            <GeodesicDome pos={[-0.16, 0.8, -0.08]} radius={0.26} isComplete={isComplete} />
+            <mesh position={[0.3, 0.86, -0.18]} castShadow>
+              <boxGeometry args={[0.24, 0.12, 0.24]} />
+              <meshStandardMaterial color={CERAMIC_ALT} roughness={0.5} metalness={0.35} />
+            </mesh>
+            <mesh position={[0.36, 1.06, -0.26]}>
+              <cylinderGeometry args={[0.02, 0.03, 0.46, 6]} />
+              <meshStandardMaterial color={CERAMIC_ALT} roughness={0.4} metalness={0.7} />
+            </mesh>
+            <mesh position={[0.36, 1.32, -0.26]}>
+              <sphereGeometry args={[0.048, 8, 6]} />
+              <meshStandardMaterial color={glowAccent} emissive={glowAccent} emissiveIntensity={isComplete ? 1.0 : 0.2} />
+            </mesh>
+          </AnimatedStage>
         </AnimatedStage>
       );
 
@@ -597,23 +753,61 @@ const SignatureBuildingBody: React.FC<{
     case 'boat':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Spaceport Hangar Bay with Parked Shuttle Craft */}
-          <mesh position={[0, 0.2, 0.48]} receiveShadow><boxGeometry args={[1.38, 0.08, 0.54]} /><meshLambertMaterial map={tex.padDeck} /></mesh>
-          <mesh position={[-0.5, 0.46, -0.16]} castShadow><boxGeometry args={[0.24, 0.56, 0.86]} /><meshLambertMaterial map={tex.techWhite} /></mesh>
-          <mesh position={[0.5, 0.46, -0.16]} castShadow><boxGeometry args={[0.24, 0.56, 0.86]} /><meshLambertMaterial map={tex.techWhite} /></mesh>
-          <mesh position={[0, 0.74, -0.16]} castShadow><boxGeometry args={[1.28, 0.16, 0.9]} /><meshLambertMaterial color={darkSlate} /></mesh>
-          <mesh position={[0, 0.84, -0.16]}><boxGeometry args={[0.88, 0.08, 0.52]} /><meshLambertMaterial color={orangeTrim} /></mesh>
-          {/* Hangar Interior Dark Floor + Glowing Cyan Bay Strips */}
-          <mesh position={[0, 0.18, -0.16]}><boxGeometry args={[0.76, 0.08, 0.8]} /><meshLambertMaterial color="#1e293b" /></mesh>
-          <mesh position={[-0.36, 0.48, 0.26]}><boxGeometry args={[0.06, 0.42, 0.06]} /><meshBasicMaterial color={glowCyan} /></mesh>
-          <mesh position={[0.36, 0.48, 0.26]}><boxGeometry args={[0.06, 0.42, 0.06]} /><meshBasicMaterial color={glowCyan} /></mesh>
-          {/* Parked Sleek Colony Shuttle Inside Bay */}
-          <group ref={boatRef} position={[0, 0.34, 0.14]}>
-            <mesh castShadow><boxGeometry args={[0.34, 0.16, 0.74]} /><meshLambertMaterial color={armorWhite} /></mesh>
-            <mesh position={[0, 0.02, 0.08]} castShadow><boxGeometry args={[0.68, 0.06, 0.28]} /><meshLambertMaterial color="#94a3b8" /></mesh>
-            <mesh position={[0, 0.1, 0.18]}><boxGeometry args={[0.2, 0.1, 0.24]} /><meshBasicMaterial color="#38bdf8" /></mesh>
-            <mesh position={[0, 0.04, -0.38]}><boxGeometry args={[0.22, 0.08, 0.06]} /><meshBasicMaterial color={glowCyan} /></mesh>
-          </group>
+          {/* Armored open shuttle hangar bay with landing pad */}
+          <mesh position={[0, 0.18, 0.46]} receiveShadow>
+            <boxGeometry args={[1.38, 0.06, 0.56]} />
+            <meshStandardMaterial map={tex.padDeck} roughness={0.7} metalness={0.3} />
+          </mesh>
+          <mesh position={[-0.5, 0.46, -0.16]} castShadow>
+            <boxGeometry args={[0.22, 0.56, 0.86]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.5} metalness={0.22} />
+          </mesh>
+          <mesh position={[0.5, 0.46, -0.16]} castShadow>
+            <boxGeometry args={[0.22, 0.56, 0.86]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.5} metalness={0.22} />
+          </mesh>
+          <mesh position={[0, 0.17, -0.16]}>
+            <boxGeometry args={[0.78, 0.06, 0.82]} />
+            <meshStandardMaterial color={DARK_ALLOY} roughness={0.62} metalness={0.55} />
+          </mesh>
+          {/* Hangar guiding strips */}
+          <mesh position={[-0.36, 0.46, 0.26]}>
+            <boxGeometry args={[0.04, 0.44, 0.04]} />
+            <meshStandardMaterial color={glowAccent} emissive={glowAccent} emissiveIntensity={isComplete ? 0.9 : 0.2} />
+          </mesh>
+          <mesh position={[0.36, 0.46, 0.26]}>
+            <boxGeometry args={[0.04, 0.44, 0.04]} />
+            <meshStandardMaterial color={glowAccent} emissive={glowAccent} emissiveIntensity={isComplete ? 0.9 : 0.2} />
+          </mesh>
+          {/* Stage 5+: Armored roof truss & parked sleek shuttle craft */}
+          <AnimatedStage visible={stage >= 5} initialSettled={initialSettled}>
+            <mesh position={[0, 0.74, -0.16]} castShadow>
+              <boxGeometry args={[1.28, 0.14, 0.9]} />
+              <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.68} />
+            </mesh>
+            <mesh position={[0, 0.83, -0.16]}>
+              <boxGeometry args={[0.88, 0.055, 0.48]} />
+              <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.25} />
+            </mesh>
+            <group ref={shuttleRef} position={[0, 0.3, 0.14]}>
+              <mesh castShadow>
+                <boxGeometry args={[0.32, 0.15, 0.74]} />
+                <meshStandardMaterial color={CERAMIC} roughness={0.4} metalness={0.32} />
+              </mesh>
+              <mesh position={[0, 0.015, 0.08]} castShadow>
+                <boxGeometry args={[0.66, 0.045, 0.26]} />
+                <meshStandardMaterial color={CERAMIC_ALT} roughness={0.42} metalness={0.55} />
+              </mesh>
+              <mesh position={[0, 0.095, 0.18]}>
+                <boxGeometry args={[0.18, 0.075, 0.22]} />
+                <meshStandardMaterial color="#1b344d" emissive={CYAN_GLOW} emissiveIntensity={0.45} roughness={0.18} />
+              </mesh>
+              <mesh position={[0, 0.03, -0.38]}>
+                <boxGeometry args={[0.2, 0.06, 0.04]} />
+                <meshStandardMaterial color={glowAccent} emissive={glowAccent} emissiveIntensity={isComplete ? 0.95 : 0.2} />
+              </mesh>
+            </group>
+          </AnimatedStage>
         </AnimatedStage>
       );
 
@@ -622,32 +816,55 @@ const SignatureBuildingBody: React.FC<{
     case 'observatory':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Communications Center & Star Observatory with Sweeping Parabolic Dish */}
-          <mesh position={[0, 0.38, -0.04]} castShadow receiveShadow>
-            <boxGeometry args={[1.14, 0.5, 0.94]} />
-            <meshLambertMaterial map={tex.techWhite} />
-          </mesh>
-          <mesh position={[0, 0.34, 0.45]}>{<boxGeometry args={[0.66, 0.24, 0.04]} />}{winMat}</mesh>
-          <RotatingTurret pos={[0, 0.68, -0.06]} speed={kind === 'observatory' ? 0.3 : 0.48}>
-            {kind === 'observatory' ? (
-              <group>
-                <mesh castShadow><sphereGeometry args={[0.46, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.52]} /><meshLambertMaterial map={tex.domeGlass} /></mesh>
-                <mesh position={[0, 0.26, 0.32]} rotation={[0.55, 0, 0]} castShadow><boxGeometry args={[0.18, 0.18, 0.56]} /><meshLambertMaterial color={armorWhite} /></mesh>
-                <mesh position={[0, 0.4, 0.56]}><boxGeometry args={[0.14, 0.14, 0.07]} /><meshBasicMaterial color={glowCyan} /></mesh>
-              </group>
-            ) : (
-              <group>
-                <mesh position={[0, 0.12, 0]} castShadow><cylinderGeometry args={[0.18, 0.24, 0.22, 8]} /><meshLambertMaterial color={darkSlate} /></mesh>
-                <group position={[0, 0.34, 0]} rotation={[0.55, 0, 0]}>
-                  <mesh castShadow><cylinderGeometry args={[0.42, 0.1, 0.16, 10]} /><meshLambertMaterial color={armorWhite} /></mesh>
-                  <mesh position={[0, 0.18, 0]}><boxGeometry args={[0.05, 0.26, 0.05]} /><meshLambertMaterial color={orangeTrim} /></mesh>
-                  <mesh position={[0, 0.32, 0]}><boxGeometry args={[0.11, 0.11, 0.11]} /><meshBasicMaterial color={glowCyan} /></mesh>
-                </group>
-              </group>
-            )}
-          </RotatingTurret>
-          <mesh position={[0.54, 0.72, -0.34]}><boxGeometry args={[0.06, 0.5, 0.06]} /><meshLambertMaterial color={darkSlate} /></mesh>
-          <mesh position={[0.54, 1.0, -0.34]}><boxGeometry args={[0.1, 0.1, 0.1]} /><meshBasicMaterial color={glowAmber} /></mesh>
+          {kind === 'observatory' ? (
+            <>
+              <mesh position={[0, 0.4, -0.04]} castShadow receiveShadow>
+                <cylinderGeometry args={[0.48, 0.54, 0.52, 12]} />
+                <meshStandardMaterial map={tex.techWhite} roughness={0.48} metalness={0.22} />
+              </mesh>
+              <AirlockPortal pos={[0, 0.28, 0.5]} isComplete={isComplete} />
+              <AnimatedStage visible={stage >= 5} initialSettled={initialSettled}>
+                <RotatingTurret pos={[0, 0.66, -0.04]} speed={0.22} active={isComplete}>
+                  <mesh castShadow>
+                    <sphereGeometry args={[0.46, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
+                    <meshStandardMaterial color={SLATE} roughness={0.42} metalness={0.62} />
+                  </mesh>
+                  <mesh position={[0, 0.26, 0.34]} rotation={[0.58, 0, 0]} castShadow>
+                    <cylinderGeometry args={[0.1, 0.12, 0.64, 10]} />
+                    <meshStandardMaterial color={CERAMIC} roughness={0.38} metalness={0.45} />
+                  </mesh>
+                  <mesh position={[0, 0.43, 0.62]} rotation={[0.58, 0, 0]}>
+                    <cylinderGeometry args={[0.12, 0.12, 0.06, 10]} />
+                    <meshStandardMaterial color={glowAccent} emissive={glowAccent} emissiveIntensity={isComplete ? 1.0 : 0.2} />
+                  </mesh>
+                </RotatingTurret>
+              </AnimatedStage>
+            </>
+          ) : (
+            <>
+              <mesh position={[0, 0.36, -0.04]} castShadow receiveShadow>
+                <boxGeometry args={[1.12, 0.46, 0.92]} />
+                <meshStandardMaterial map={tex.techWhite} roughness={0.5} metalness={0.22} />
+              </mesh>
+              <mesh position={[0, 0.34, 0.43]}>
+                <boxGeometry args={[0.58, 0.2, 0.025]} />
+                {windowMat}
+              </mesh>
+              <AnimatedStage visible={stage >= 5} initialSettled={initialSettled}>
+                <RotatingTurret pos={[0, 0.6, -0.04]} speed={0.36} active={isComplete}>
+                  <ParabolicDish pos={[0, 0, 0]} scale={1.08} />
+                </RotatingTurret>
+                <mesh position={[0.5, 0.72, -0.32]}>
+                  <cylinderGeometry args={[0.022, 0.032, 0.54, 6]} />
+                  <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.72} />
+                </mesh>
+                <mesh position={[0.5, 1.02, -0.32]}>
+                  <sphereGeometry args={[0.045, 8, 6]} />
+                  <meshStandardMaterial color={AMBER_GLOW} emissive={AMBER_GLOW} emissiveIntensity={isComplete ? 1.0 : 0.2} />
+                </mesh>
+              </AnimatedStage>
+            </>
+          )}
         </AnimatedStage>
       );
 
@@ -656,22 +873,40 @@ const SignatureBuildingBody: React.FC<{
     case 'hearth':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Industrial Matter Fabricator / Refinery with Twin Smokeless Ion Stacks */}
-          <mesh position={[0, 0.44, -0.06]} castShadow receiveShadow>
-            <boxGeometry args={[1.22, 0.58, 0.96]} />
-            <meshLambertMaterial map={tex.techWhite} />
+          {/* Stepped Industrial Fabricator Hall + Side Silos + Twin Flanged Stacks */}
+          <mesh position={[0, 0.42, -0.06]} castShadow receiveShadow>
+            <boxGeometry args={[1.18, 0.56, 0.92]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.52} metalness={0.25} />
           </mesh>
-          <mesh position={[-0.58, 0.44, -0.06]} castShadow><boxGeometry args={[0.14, 0.44, 0.72]} /><meshLambertMaterial color={orangeTrim} /></mesh>
-          <mesh position={[0, 0.34, 0.44]}>{<boxGeometry args={[0.58, 0.3, 0.04]} />}{winMat}</mesh>
-          {/* Twin Industrial Ion Stacks */}
-          {[-0.24, 0.2].map((sx, idx) => (
-            <group key={idx} position={[sx, 0.96, -0.22]}>
-              <mesh castShadow><cylinderGeometry args={[0.12, 0.14, 0.56, 8]} /><meshLambertMaterial color={darkSlate} /></mesh>
-              <mesh position={[0, 0.22, 0]}><cylinderGeometry args={[0.13, 0.13, 0.09, 8]} /><meshLambertMaterial color={orangeTrim} /></mesh>
-              {isComplete && <ChimneySmoke pos={[0, 0.32, 0]} color="#bae6fd" />}
-            </group>
-          ))}
-          <mesh position={[0.42, 0.8, 0.16]} castShadow><boxGeometry args={[0.26, 0.16, 0.26]} /><meshLambertMaterial color={darkSlate} /></mesh>
+          <AirlockPortal pos={[0, 0.3, 0.42]} isComplete={isComplete} />
+          {/* Side Cylindrical Storage Silos connected by pipe conduit */}
+          <mesh position={[-0.64, 0.38, -0.14]} castShadow>
+            <cylinderGeometry args={[0.14, 0.14, 0.48, 8]} />
+            <meshStandardMaterial color={CERAMIC_ALT} roughness={0.42} metalness={0.58} />
+          </mesh>
+          <mesh position={[-0.64, 0.44, 0.16]} castShadow>
+            <cylinderGeometry args={[0.11, 0.11, 0.38, 8]} />
+            <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.3} />
+          </mesh>
+          <AnimatedStage visible={stage >= 5} initialSettled={initialSettled}>
+            {[-0.24, 0.2].map((sx, idx) => (
+              <group key={idx} position={[sx, 0.96, -0.2]}>
+                <mesh castShadow>
+                  <cylinderGeometry args={[0.11, 0.135, 0.58, 10]} />
+                  <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.7} />
+                </mesh>
+                <mesh position={[0, 0.22, 0]}>
+                  <cylinderGeometry args={[0.125, 0.125, 0.08, 10]} />
+                  <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.35} />
+                </mesh>
+                {isComplete && <VentVapor pos={[0, 0.32, 0]} />}
+              </group>
+            ))}
+            <mesh position={[0.42, 0.78, 0.14]} castShadow>
+              <boxGeometry args={[0.26, 0.16, 0.26]} />
+              <meshStandardMaterial color={SLATE} roughness={0.46} metalness={0.65} />
+            </mesh>
+          </AnimatedStage>
         </AnimatedStage>
       );
 
@@ -680,38 +915,93 @@ const SignatureBuildingBody: React.FC<{
     case 'tower':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Iconic Coral-Red & Bright-White Striped Beacon Lighthouse (Direct nod to uploaded reference!) */}
-          <mesh position={[0, 0.24, 0]} castShadow receiveShadow><cylinderGeometry args={[0.52, 0.6, 0.26, 8]} /><meshLambertMaterial color="#f8fafc" /></mesh>
-          <mesh position={[0, 0.5, 0]} castShadow><cylinderGeometry args={[0.44, 0.52, 0.26, 8]} /><meshLambertMaterial color="#f25c54" /></mesh>
-          <mesh position={[0, 0.76, 0]} castShadow><cylinderGeometry args={[0.38, 0.44, 0.26, 8]} /><meshLambertMaterial color="#ffffff" /></mesh>
-          <mesh position={[0, 1.02, 0]} castShadow><cylinderGeometry args={[0.33, 0.38, 0.26, 8]} /><meshLambertMaterial color="#f25c54" /></mesh>
-          <mesh position={[0, 1.28, 0]} castShadow><cylinderGeometry args={[0.3, 0.33, 0.24, 8]} /><meshLambertMaterial color="#ffffff" /></mesh>
-          <mesh position={[0, 1.48, 0]} castShadow><cylinderGeometry args={[0.34, 0.34, 0.08, 8]} /><meshLambertMaterial color="#cbd5e1" /></mesh>
-          <mesh position={[0, 1.66, 0]}><cylinderGeometry args={[0.24, 0.26, 0.28, 8]} /><meshBasicMaterial color={isComplete ? '#fde047' : glowCyan} /></mesh>
-          <mesh position={[0, 1.88, 0]} castShadow><coneGeometry args={[0.32, 0.26, 8]} /><meshLambertMaterial color="#f25c54" /></mesh>
-          <mesh position={[0, 2.04, 0]}><boxGeometry args={[0.1, 0.12, 0.1]} /><meshBasicMaterial color={glowAmber} /></mesh>
-          {isComplete && <RotatingBeaconBeam pos={[0, 1.66, 0]} />}
+          {/* Sleek Armored Sci-Fi Beacon & Ion Defense Tower (replaces cartoon coral lighthouse!) */}
+          <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.44, 0.56, 0.32, 8]} />
+            <meshStandardMaterial color={SLATE} roughness={0.46} metalness={0.68} flatShading />
+          </mesh>
+          <mesh position={[0, 0.78, 0]} castShadow>
+            <cylinderGeometry args={[0.28, 0.4, 0.72, 8]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.48} metalness={0.28} flatShading />
+          </mesh>
+          {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((a, i) => (
+            <mesh
+              key={i}
+              position={[Math.cos(a) * 0.34, 0.62, Math.sin(a) * 0.34]}
+              rotation={[0, -a, 0]}
+              castShadow
+            >
+              <boxGeometry args={[0.16, 0.68, 0.07]} />
+              <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.35} />
+            </mesh>
+          ))}
+          <AnimatedStage visible={stage >= 5} initialSettled={initialSettled}>
+            <mesh position={[0, 1.24, 0]} castShadow>
+              <cylinderGeometry args={[0.32, 0.28, 0.16, 8]} />
+              <meshStandardMaterial color={DARK_ALLOY} roughness={0.42} metalness={0.78} flatShading />
+            </mesh>
+            <mesh position={[0, 1.44, 0]}>
+              <octahedronGeometry args={[0.2, 0]} />
+              <meshStandardMaterial
+                color={isComplete ? CYAN_GLOW : '#4d6073'}
+                emissive={isComplete ? CYAN_GLOW : '#000000'}
+                emissiveIntensity={isComplete ? 1.25 : 0}
+                roughness={0.2}
+                flatShading
+              />
+            </mesh>
+            <mesh position={[0, 1.72, 0]}>
+              <cylinderGeometry args={[0.02, 0.04, 0.32, 6]} />
+              <meshStandardMaterial color={CERAMIC_ALT} roughness={0.4} metalness={0.68} />
+            </mesh>
+            {isComplete && <RotatingBeaconBeam pos={[0, 1.44, 0]} color={CYAN_GLOW} />}
+          </AnimatedStage>
         </AnimatedStage>
       );
 
     case 'rocket':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Heavy Orbital Rocket & Steel Launch Gantry */}
-          <mesh position={[0, 0.2, 0]} castShadow receiveShadow><boxGeometry args={[1.3, 0.14, 1.22]} /><meshLambertMaterial map={tex.padDeck} /></mesh>
-          <mesh position={[0.08, 0.28, 0.04]}><cylinderGeometry args={[0.34, 0.38, 0.06, 8]} /><meshBasicMaterial color={glowCyan} /></mesh>
+          {/* Reinforced Launchpad + Truss Gantry + White/Amber Orbital Rocket */}
+          <mesh position={[0, 0.18, 0]} castShadow receiveShadow>
+            <boxGeometry args={[1.3, 0.12, 1.22]} />
+            <meshStandardMaterial map={tex.padDeck} roughness={0.72} metalness={0.35} />
+          </mesh>
+          <mesh position={[0.08, 0.25, 0.04]}>
+            <cylinderGeometry args={[0.34, 0.38, 0.04, 12]} />
+            <meshStandardMaterial color={DARK_ALLOY} roughness={0.5} metalness={0.75} />
+          </mesh>
           {/* Steel Launch Gantry Tower */}
-          <mesh position={[-0.36, 0.96, -0.26]} castShadow><boxGeometry args={[0.18, 1.44, 0.18]} /><meshLambertMaterial color={darkSlate} /></mesh>
-          <mesh position={[-0.14, 1.18, -0.14]}><boxGeometry args={[0.34, 0.08, 0.08]} /><meshLambertMaterial color={orangeTrim} /></mesh>
-          {/* Rocket Fuselage (White + Orange Nose + Boosters) */}
-          <group position={[0.08, 0.96, 0.04]}>
-            <mesh castShadow><cylinderGeometry args={[0.2, 0.24, 1.18, 8]} /><meshLambertMaterial color={armorWhite} /></mesh>
-            <mesh position={[0, 0.28, 0]}><cylinderGeometry args={[0.21, 0.21, 0.18, 8]} /><meshLambertMaterial color={orangeTrim} /></mesh>
-            <mesh position={[0, 0.74, 0]} castShadow><coneGeometry args={[0.2, 0.36, 8]} /><meshLambertMaterial color={orangeTrim} /></mesh>
-            {[-0.24, 0.24].map((bx, i) => (
-              <mesh key={i} position={[bx, -0.28, 0]} castShadow><cylinderGeometry args={[0.09, 0.1, 0.62, 6]} /><meshLambertMaterial color={armorWhite} /></mesh>
-            ))}
-          </group>
+          <mesh position={[-0.36, 0.94, -0.26]} castShadow>
+            <boxGeometry args={[0.16, 1.44, 0.16]} />
+            <meshStandardMaterial color={SLATE} roughness={0.45} metalness={0.74} />
+          </mesh>
+          <mesh position={[-0.14, 1.16, -0.14]}>
+            <boxGeometry args={[0.34, 0.06, 0.06]} />
+            <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.38} />
+          </mesh>
+          <AnimatedStage visible={stage >= 5} initialSettled={initialSettled}>
+            <group position={[0.08, 0.94, 0.04]}>
+              <mesh castShadow>
+                <cylinderGeometry args={[0.19, 0.23, 1.18, 12]} />
+                <meshStandardMaterial color={CERAMIC} roughness={0.38} metalness={0.28} />
+              </mesh>
+              <mesh position={[0, 0.26, 0]}>
+                <cylinderGeometry args={[0.2, 0.2, 0.16, 12]} />
+                <meshStandardMaterial color={AMBER} roughness={0.46} metalness={0.32} />
+              </mesh>
+              <mesh position={[0, 0.74, 0]} castShadow>
+                <coneGeometry args={[0.19, 0.36, 12]} />
+                <meshStandardMaterial color={AMBER} roughness={0.45} metalness={0.3} />
+              </mesh>
+              {[-0.24, 0.24].map((bx, i) => (
+                <mesh key={i} position={[bx, -0.28, 0]} castShadow>
+                  <cylinderGeometry args={[0.085, 0.095, 0.62, 8]} />
+                  <meshStandardMaterial color={CERAMIC_ALT} roughness={0.42} metalness={0.35} />
+                </mesh>
+              ))}
+            </group>
+          </AnimatedStage>
         </AnimatedStage>
       );
 
@@ -719,14 +1009,28 @@ const SignatureBuildingBody: React.FC<{
     case 'fountain':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Advanced Holo-Globe Nexus with Spinning Cyan Wireframe Planet */}
-          <mesh position={[0, 0.24, 0]} castShadow receiveShadow><cylinderGeometry args={[0.64, 0.7, 0.22, 8]} /><meshLambertMaterial color={darkSlate} /></mesh>
-          <mesh position={[0, 0.42, 0]} castShadow><cylinderGeometry args={[0.44, 0.54, 0.16, 8]} /><meshLambertMaterial map={tex.techWhite} /></mesh>
-          <mesh position={[0, 0.52, 0]}><cylinderGeometry args={[0.32, 0.32, 0.04, 8]} /><meshBasicMaterial color={glowCyan} /></mesh>
+          <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.62, 0.7, 0.2, 8]} />
+            <meshStandardMaterial color={SLATE} roughness={0.46} metalness={0.65} flatShading />
+          </mesh>
+          <mesh position={[0, 0.4, 0]} castShadow>
+            <cylinderGeometry args={[0.42, 0.52, 0.14, 8]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.48} metalness={0.25} flatShading />
+          </mesh>
+          <mesh position={[0, 0.49, 0]}>
+            <cylinderGeometry args={[0.3, 0.3, 0.04, 12]} />
+            <meshStandardMaterial color={glowAccent} emissive={glowAccent} emissiveIntensity={isComplete ? 1.0 : 0.25} />
+          </mesh>
           {isComplete && (
-            <RotatingTurret pos={[0, 0.96, 0]} speed={0.75}>
-              <mesh><icosahedronGeometry args={[0.28, 1]} /><meshBasicMaterial color="#38bdf8" wireframe /></mesh>
-              <mesh rotation={[1.2, 0.2, 0]}><ringGeometry args={[0.36, 0.42, 12]} /><meshBasicMaterial color="#bae6fd" side={THREE.DoubleSide} /></mesh>
+            <RotatingTurret pos={[0, 0.94, 0]} speed={0.55}>
+              <mesh>
+                <icosahedronGeometry args={[0.26, 1]} />
+                <meshBasicMaterial color={CYAN_GLOW} wireframe transparent opacity={0.8} />
+              </mesh>
+              <mesh rotation={[1.2, 0.2, 0]}>
+                <ringGeometry args={[0.35, 0.4, 24]} />
+                <meshBasicMaterial color="#9cd9f2" side={THREE.DoubleSide} transparent opacity={0.65} />
+              </mesh>
             </RotatingTurret>
           )}
         </AnimatedStage>
@@ -735,49 +1039,74 @@ const SignatureBuildingBody: React.FC<{
     case 'crystal_extractor':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Crystal Harvester with Luminous Purple/Cyan Crystal Spires + Laser Drill */}
-          <mesh position={[0, 0.28, -0.06]} castShadow receiveShadow><boxGeometry args={[1.14, 0.36, 0.94]} /><meshLambertMaterial map={tex.techWhite} /></mesh>
-          {[-0.28, 0.04, 0.32].map((cx, i) => (
-            <mesh key={i} position={[cx, 0.72 + (i % 2) * 0.14, 0.04 - i * 0.1]} castShadow>
-              <octahedronGeometry args={[0.2, 0]} />
-              <meshBasicMaterial color={i === 1 ? '#38bdf8' : '#a855f7'} />
+          <mesh position={[0, 0.28, -0.06]} castShadow receiveShadow>
+            <boxGeometry args={[1.12, 0.34, 0.92]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.5} metalness={0.25} />
+          </mesh>
+          {[-0.26, 0.04, 0.3].map((cx, i) => (
+            <mesh key={i} position={[cx, 0.72 + (i % 2) * 0.12, 0.02 - i * 0.08]} castShadow>
+              <octahedronGeometry args={[0.19, 0]} />
+              <meshStandardMaterial
+                color={i === 1 ? CYAN_GLOW : '#8f6de0'}
+                emissive={i === 1 ? CYAN_GLOW : '#8f6de0'}
+                emissiveIntensity={isComplete ? 0.85 : 0.2}
+                roughness={0.25}
+                flatShading
+              />
             </mesh>
           ))}
-          <mesh position={[0, 0.34, 0.44]}>{<boxGeometry args={[0.42, 0.22, 0.04]} />}{winMat}</mesh>
+          <AirlockPortal pos={[0, 0.26, 0.42]} isComplete={isComplete} />
         </AnimatedStage>
       );
 
     case 'garden':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Terraformed Solar Array Park with Clean Green Trees & Panels */}
-          <mesh position={[-0.22, 0.46, 0.14]} rotation={[0.42, 0, 0]} castShadow><boxGeometry args={[0.62, 0.05, 0.42]} /><meshLambertMaterial map={tex.solarPanel} /></mesh>
-          <mesh position={[-0.22, 0.28, 0.18]}><boxGeometry args={[0.12, 0.24, 0.12]} /><meshLambertMaterial color={darkSlate} /></mesh>
+          <SolarWing pos={[-0.24, 0.14, 0.16]} rotY={0} tilt={0.44} />
+          <SolarWing pos={[0.26, 0.14, 0.16]} rotY={-0.15} tilt={0.44} />
           {[
-            { x: 0.38, z: -0.24, h: 0.88, top: '#4ade80' },
-            { x: -0.34, z: -0.28, h: 0.76, top: '#22c55e' },
+            { x: 0.34, z: -0.28, h: 0.82 },
+            { x: -0.34, z: -0.3, h: 0.72 },
           ].map((tr, i) => (
             <group key={i} position={[tr.x, 0.14, tr.z]}>
-              <mesh position={[0, tr.h * 0.25, 0]} castShadow><boxGeometry args={[0.12, tr.h * 0.5, 0.12]} /><meshLambertMaterial map={tex.woodPlank} /></mesh>
-              <mesh position={[0, tr.h * 0.65, 0]} castShadow><boxGeometry args={[0.42, 0.38, 0.42]} /><meshLambertMaterial color={tr.top} /></mesh>
+              <mesh position={[0, tr.h * 0.24, 0]} castShadow>
+                <cylinderGeometry args={[0.045, 0.065, tr.h * 0.48, 6]} />
+                <meshStandardMaterial color="#4a3e35" roughness={0.9} />
+              </mesh>
+              <mesh position={[0, tr.h * 0.62, 0]} castShadow>
+                <cylinderGeometry args={[0.08, 0.26, tr.h * 0.42, 6]} />
+                <meshStandardMaterial color={i === 0 ? '#365e54' : '#437364'} roughness={0.86} flatShading />
+              </mesh>
             </group>
           ))}
-          <mesh position={[0.38, 0.44, 0.26]}><boxGeometry args={[0.08, 0.56, 0.08]} /><meshLambertMaterial color={darkSlate} /></mesh>
-          <mesh position={[0.38, 0.76, 0.26]}><boxGeometry args={[0.14, 0.14, 0.14]} /><meshBasicMaterial color={glowCyan} /></mesh>
         </AnimatedStage>
       );
 
     case 'bridge':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Sci-Fi Armored Alloy Crossing Span over Glowing Energy Channel */}
-          <mesh position={[0, 0.14, 0]}><boxGeometry args={[1.4, 0.08, 0.96]} /><meshLambertMaterial map={tex.water} /></mesh>
-          <mesh position={[0, 0.34, 0]} castShadow><boxGeometry args={[1.34, 0.14, 0.76]} /><meshLambertMaterial map={tex.techWhite} /></mesh>
+          <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
+            <boxGeometry args={[1.34, 0.12, 0.78]} />
+            <meshStandardMaterial color={SLATE} roughness={0.48} metalness={0.62} />
+          </mesh>
+          <mesh position={[0, 0.37, 0]} receiveShadow>
+            <boxGeometry args={[1.28, 0.02, 0.56]} />
+            <meshStandardMaterial map={tex.roadDeck} roughness={0.78} metalness={0.2} />
+          </mesh>
           {[-0.36, 0.36].map((rz, i) => (
-            <group key={i} position={[0, 0.56, rz]}>
-              <mesh><boxGeometry args={[1.28, 0.06, 0.06]} /><meshLambertMaterial color={orangeTrim} /></mesh>
-              <mesh position={[-0.56, 0.08, 0]}><boxGeometry args={[0.1, 0.16, 0.1]} /><meshBasicMaterial color={glowCyan} /></mesh>
-              <mesh position={[0.56, 0.08, 0]}><boxGeometry args={[0.1, 0.16, 0.1]} /><meshBasicMaterial color={glowCyan} /></mesh>
+            <group key={i} position={[0, 0.48, rz]}>
+              <mesh>
+                <boxGeometry args={[1.28, 0.045, 0.045]} />
+                <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.35} />
+              </mesh>
+              <mesh position={[-0.54, 0.08, 0]}>
+                <boxGeometry args={[0.08, 0.14, 0.08]} />
+                <meshStandardMaterial color={glowAccent} emissive={glowAccent} emissiveIntensity={isComplete ? 0.9 : 0.2} />
+              </mesh>
+              <mesh position={[0.54, 0.08, 0]}>
+                <boxGeometry args={[0.08, 0.14, 0.08]} />
+                <meshStandardMaterial color={glowAccent} emissive={glowAccent} emissiveIntensity={isComplete ? 0.9 : 0.2} />
+              </mesh>
             </group>
           ))}
         </AnimatedStage>
@@ -786,32 +1115,58 @@ const SignatureBuildingBody: React.FC<{
     case 'library':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Grand Knowledge Archive Citadel with Dual Stepped Wing + Glass Dome */}
-          <mesh position={[0, 0.48, -0.04]} castShadow receiveShadow><boxGeometry args={[1.28, 0.64, 0.98]} /><meshLambertMaterial map={tex.techWhite} /></mesh>
-          <mesh position={[0, 0.36, 0.47]}>{<boxGeometry args={[0.42, 0.4, 0.04]} />}{winMat}</mesh>
-          <mesh position={[-0.4, 0.48, 0.47]}>{<boxGeometry args={[0.2, 0.24, 0.04]} />}{winMat}</mesh>
-          <mesh position={[0.4, 0.48, 0.47]}>{<boxGeometry args={[0.2, 0.24, 0.04]} />}{winMat}</mesh>
-          <mesh position={[0, 0.88, -0.06]} castShadow><boxGeometry args={[1.34, 0.16, 1.04]} /><meshLambertMaterial color={darkSlate} /></mesh>
-          <mesh position={[0, 1.08, -0.1]} castShadow>
-            <sphereGeometry args={[0.4, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
-            <meshLambertMaterial map={tex.domeGlass} />
+          <mesh position={[0, 0.46, -0.04]} castShadow receiveShadow>
+            <boxGeometry args={[1.28, 0.6, 0.98]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.48} metalness={0.22} />
           </mesh>
+          <AirlockPortal pos={[0, 0.3, 0.46]} isComplete={isComplete} />
+          <mesh position={[-0.4, 0.46, 0.46]}>
+            <boxGeometry args={[0.2, 0.22, 0.025]} />
+            {windowMat}
+          </mesh>
+          <mesh position={[0.4, 0.46, 0.46]}>
+            <boxGeometry args={[0.2, 0.22, 0.025]} />
+            {windowMat}
+          </mesh>
+          <AnimatedStage visible={stage >= 5} initialSettled={initialSettled}>
+            <mesh position={[0, 0.84, -0.06]} castShadow>
+              <boxGeometry args={[1.34, 0.14, 1.04]} />
+              <meshStandardMaterial color={SLATE} roughness={0.44} metalness={0.68} />
+            </mesh>
+            <GeodesicDome pos={[0, 0.9, -0.08]} radius={0.38} isComplete={isComplete} />
+          </AnimatedStage>
         </AnimatedStage>
       );
 
     case 'train':
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Streamlined Colony Maglev Monorail Train on Cyan Energy Rail */}
-          <mesh position={[0, 0.14, 0]}><boxGeometry args={[1.48, 0.08, 0.56]} /><meshLambertMaterial color="#1e293b" /></mesh>
-          <mesh position={[0, 0.19, -0.18]}><boxGeometry args={[1.46, 0.04, 0.06]} /><meshBasicMaterial color="#38bdf8" /></mesh>
-          <mesh position={[0, 0.19, 0.18]}><boxGeometry args={[1.46, 0.04, 0.06]} /><meshBasicMaterial color="#38bdf8" /></mesh>
-          <mesh position={[0, 0.46, 0]} castShadow><boxGeometry args={[1.34, 0.46, 0.56]} /><meshLambertMaterial map={tex.techWhite} /></mesh>
-          <mesh position={[0, 0.72, 0]} castShadow><boxGeometry args={[1.38, 0.09, 0.6]} /><meshLambertMaterial color="#2563eb" /></mesh>
+          <mesh position={[0, 0.14, 0]}>
+            <boxGeometry args={[1.46, 0.06, 0.56]} />
+            <meshStandardMaterial color={DARK_ALLOY} roughness={0.5} metalness={0.72} />
+          </mesh>
+          <mesh position={[0, 0.18, -0.18]}>
+            <boxGeometry args={[1.44, 0.03, 0.05]} />
+            <meshStandardMaterial color={CYAN_GLOW} emissive={CYAN_GLOW} emissiveIntensity={isComplete ? 0.85 : 0.2} />
+          </mesh>
+          <mesh position={[0, 0.18, 0.18]}>
+            <boxGeometry args={[1.44, 0.03, 0.05]} />
+            <meshStandardMaterial color={CYAN_GLOW} emissive={CYAN_GLOW} emissiveIntensity={isComplete ? 0.85 : 0.2} />
+          </mesh>
+          <mesh position={[0, 0.44, 0]} castShadow>
+            <boxGeometry args={[1.32, 0.44, 0.54]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.44} metalness={0.28} />
+          </mesh>
+          <mesh position={[0, 0.69, 0]} castShadow>
+            <boxGeometry args={[1.36, 0.08, 0.58]} />
+            <meshStandardMaterial color={SLATE} roughness={0.42} metalness={0.68} />
+          </mesh>
           {[-0.4, 0, 0.4].map((wx, i) => (
-            <mesh key={i} position={[wx, 0.48, 0.29]}>{<boxGeometry args={[0.24, 0.2, 0.03]} />}{winMat}</mesh>
+            <mesh key={i} position={[wx, 0.46, 0.28]}>
+              <boxGeometry args={[0.24, 0.18, 0.02]} />
+              {windowMat}
+            </mesh>
           ))}
-          <mesh position={[0.68, 0.4, 0]}><boxGeometry args={[0.04, 0.14, 0.3]} /><meshBasicMaterial color="#38bdf8" /></mesh>
         </AnimatedStage>
       );
 
@@ -820,14 +1175,28 @@ const SignatureBuildingBody: React.FC<{
     default:
       return (
         <AnimatedStage visible={stage >= 4} initialSettled={initialSettled}>
-          {/* Inspiration Landing Pad Terminal with Glowing X/H Trim & Control Kiosk */}
-          <mesh position={[0, 0.2, 0]} castShadow receiveShadow><boxGeometry args={[1.38, 0.14, 1.32]} /><meshLambertMaterial map={tex.padDeck} /></mesh>
-          <mesh position={[0, 0.48, -0.46]} castShadow><boxGeometry args={[1.08, 0.42, 0.32]} /><meshLambertMaterial map={tex.techWhite} /></mesh>
-          <mesh position={[0, 0.5, -0.29]}>{<boxGeometry args={[0.56, 0.18, 0.03]} />}{winMat}</mesh>
+          <mesh position={[0, 0.18, 0]} castShadow receiveShadow>
+            <boxGeometry args={[1.38, 0.12, 1.32]} />
+            <meshStandardMaterial map={tex.padDeck} roughness={0.7} metalness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.44, -0.46]} castShadow>
+            <boxGeometry args={[1.06, 0.4, 0.3]} />
+            <meshStandardMaterial map={tex.techWhite} roughness={0.5} metalness={0.25} />
+          </mesh>
+          <mesh position={[0, 0.46, -0.3]}>
+            <boxGeometry args={[0.52, 0.16, 0.02]} />
+            {windowMat}
+          </mesh>
           {[-0.58, 0.58].map((bx, i) => (
-            <group key={i} position={[bx, 0.46, 0.48]}>
-              <mesh><boxGeometry args={[0.1, 0.4, 0.1]} /><meshLambertMaterial color={darkSlate} /></mesh>
-              <mesh position={[0, 0.24, 0]}><boxGeometry args={[0.12, 0.1, 0.12]} /><meshBasicMaterial color={glowCyan} /></mesh>
+            <group key={i} position={[bx, 0.4, 0.46]}>
+              <mesh>
+                <boxGeometry args={[0.08, 0.34, 0.08]} />
+                <meshStandardMaterial color={SLATE} roughness={0.46} metalness={0.7} />
+              </mesh>
+              <mesh position={[0, 0.2, 0]}>
+                <boxGeometry args={[0.1, 0.08, 0.1]} />
+                <meshStandardMaterial color={glowAccent} emissive={glowAccent} emissiveIntensity={isComplete ? 0.9 : 0.2} />
+              </mesh>
             </group>
           ))}
         </AnimatedStage>
@@ -838,7 +1207,7 @@ const SignatureBuildingBody: React.FC<{
 export const PixelArchitectElement: React.FC<PixelArchitectElementProps> = ({
   kind,
   biome = 'lush',
-  subjectColor = '#38bdf8',
+  subjectColor = CYAN_GLOW,
   progress,
   isBuildingNow,
   isSelected,
@@ -847,47 +1216,38 @@ export const PixelArchitectElement: React.FC<PixelArchitectElementProps> = ({
   isCelebrating = false,
 }) => {
   const tex = useMemo(() => getPixelTextureSet(), []);
-  const biomeTex =
-    biome === 'desert'
-      ? tex.desertDeck
-      : biome === 'snow'
-        ? tex.snowDeck
-        : biome === 'volcanic'
-          ? tex.volcanicDeck
-          : biome === 'crystal'
-            ? tex.crystalDeck
-            : tex.grassDeck;
   const pct = Math.min(1, Math.max(0, progress));
-  const initialCompleteRef = useRef(pct >= 0.96);
+  const initialCompleteRef = useRef(pct >= 0.99);
 
-  const stage = pct >= 0.96
-    ? 7
-    : pct >= 0.80
+  // 6 authentic construction milestones + 0 empty pad
+  const stage =
+    pct >= 0.99
       ? 6
-      : pct >= 0.64
+      : pct >= 0.82
         ? 5
-        : pct >= 0.48
+        : pct >= 0.56
           ? 4
-          : pct >= 0.32
+          : pct >= 0.34
             ? 3
-            : pct >= 0.16
+            : pct >= 0.17
               ? 2
               : pct > 0 || isBuildingNow
                 ? 1
                 : 0;
 
-  const isComplete = stage >= 7;
+  const isComplete = stage >= 6;
 
   if (isLocked) {
     return (
       <group>
-        <mesh position={[0, 0.03, 0]} receiveShadow>
-          <boxGeometry args={[1.65, 0.06, 1.65]} />
-          <meshLambertMaterial
-            map={biomeTex}
-            color={isNight ? '#475569' : '#94a3b8'}
+        <mesh position={[0, 0.025, 0]} receiveShadow>
+          <boxGeometry args={[1.56, 0.05, 1.56]} />
+          <meshStandardMaterial
+            color={biome === 'volcanic' ? '#25202b' : isNight ? '#263140' : '#3a4a59'}
+            roughness={0.92}
+            metalness={0.1}
             transparent
-            opacity={0.55}
+            opacity={0.45}
           />
         </mesh>
       </group>
@@ -895,91 +1255,120 @@ export const PixelArchitectElement: React.FC<PixelArchitectElementProps> = ({
   }
 
   return (
-    <group scale={1.14}>
-      {/* Stage 0: Crisp Recessed Plot Tile Pad with Clear Contrast */}
-      <mesh position={[0, 0.03, 0]} receiveShadow>
-        <boxGeometry args={[1.76, 0.06, 1.76]} />
-        <meshLambertMaterial map={biomeTex} />
+    <group scale={1.12}>
+      {/* Stage 0: Subtle Recessed Construction Site Pad */}
+      <mesh position={[0, 0.028, 0]} receiveShadow>
+        <boxGeometry args={[1.7, 0.055, 1.7]} />
+        <meshStandardMaterial color={SLATE} roughness={0.78} metalness={0.35} />
       </mesh>
-      <mesh position={[0, 0.062, 0]} receiveShadow>
-        <boxGeometry args={[1.5, 0.015, 1.5]} />
-        <meshLambertMaterial map={isNight ? tex.padDeck : tex.sandPath} color={isNight ? '#64748b' : '#ffffff'} />
+      <mesh position={[0, 0.058, 0]} receiveShadow>
+        <boxGeometry args={[1.52, 0.014, 1.52]} />
+        <meshStandardMaterial map={tex.padDeck} roughness={0.72} metalness={0.32} />
       </mesh>
 
       {stage === 0 && (
         <group>
           {[
-            [-0.7, 0.09, -0.7],
-            [0.7, 0.09, -0.7],
-            [-0.7, 0.09, 0.7],
-            [0.7, 0.09, 0.7],
+            [-0.68, 0.09, -0.68],
+            [0.68, 0.09, -0.68],
+            [-0.68, 0.09, 0.68],
+            [0.68, 0.09, 0.68],
           ].map((pos, i) => (
             <mesh key={`mk-${i}`} position={pos as [number, number, number]}>
-              <boxGeometry args={[0.09, 0.05, 0.09]} />
-              <meshLambertMaterial color={isSelected ? '#6366f1' : '#f59e0b'} />
+              <boxGeometry args={[0.08, 0.05, 0.08]} />
+              <meshStandardMaterial
+                color={isSelected ? CYAN_GLOW : AMBER}
+                emissive={isSelected ? CYAN_GLOW : AMBER}
+                emissiveIntensity={0.4}
+                roughness={0.4}
+              />
             </mesh>
           ))}
         </group>
       )}
 
       {(isSelected || isBuildingNow) && (
-        <mesh position={[0, 0.068, 0]}>
-          <boxGeometry args={[1.84, 0.018, 1.84]} />
-          <meshBasicMaterial color={isBuildingNow ? '#f59e0b' : '#6366f1'} />
+        <mesh position={[0, 0.064, 0]}>
+          <boxGeometry args={[1.78, 0.016, 1.78]} />
+          <meshStandardMaterial
+            color={isBuildingNow ? AMBER_GLOW : CYAN_GLOW}
+            emissive={isBuildingNow ? AMBER_GLOW : CYAN_GLOW}
+            emissiveIntensity={0.75}
+          />
         </mesh>
       )}
 
-      {/* Stage 1: Bordered Pad Deck, Front Stairs & Corner Bollards */}
+      {/* Stage 1: Foundation Plinth, Entry Stairs & Corner Bollards */}
       <AnimatedStage visible={stage >= 1} initialSettled={initialCompleteRef.current}>
-        <mesh position={[0, 0.095, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.56, 0.08, 1.56]} />
-          <meshLambertMaterial map={tex.padDeck} />
+        <mesh position={[0, 0.09, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.54, 0.075, 1.54]} />
+          <meshStandardMaterial color={SLATE} roughness={0.65} metalness={0.48} />
         </mesh>
-        <mesh position={[0, 0.075, 0.84]} castShadow receiveShadow>
-          <boxGeometry args={[0.52, 0.05, 0.16]} />
-          <meshLambertMaterial color="#94a3b8" />
+        <mesh position={[0, 0.07, 0.82]} castShadow receiveShadow>
+          <boxGeometry args={[0.5, 0.045, 0.16]} />
+          <meshStandardMaterial color={CERAMIC_ALT} roughness={0.72} metalness={0.25} />
         </mesh>
-        <mesh position={[0, 0.115, 0.77]} castShadow receiveShadow>
-          <boxGeometry args={[0.48, 0.05, 0.12]} />
-          <meshLambertMaterial color="#cbd5e1" />
+        <mesh position={[0, 0.105, 0.75]} castShadow receiveShadow>
+          <boxGeometry args={[0.46, 0.045, 0.12]} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.68} metalness={0.2} />
         </mesh>
         {[
-          [-0.72, 0.175, 0.72],
-          [0.72, 0.175, 0.72],
-          [-0.72, 0.175, -0.72],
-          [0.72, 0.175, -0.72],
+          [-0.7, 0.165, 0.7],
+          [0.7, 0.165, 0.7],
+          [-0.7, 0.165, -0.7],
+          [0.7, 0.165, -0.7],
         ].map((pos, i) => (
           <mesh key={`bol-${i}`} position={pos as [number, number, number]} castShadow>
-            <boxGeometry args={[0.08, 0.1, 0.08]} />
-            <meshLambertMaterial color={isBuildingNow ? '#f59e0b' : '#64748b'} />
+            <boxGeometry args={[0.075, 0.095, 0.075]} />
+            <meshStandardMaterial color={isBuildingNow ? AMBER : '#4b5a6e'} roughness={0.48} metalness={0.62} />
           </mesh>
         ))}
       </AnimatedStage>
 
-      {/* Stage 2: Perimeter Utility Crates & Low Base Wings (only before full unique body overrides) */}
+      {/* Stage 2: Steel Framing Columns & Crossbeams (visible before shell encloses) */}
       <AnimatedStage visible={stage >= 2 && stage < 4} initialSettled={initialCompleteRef.current}>
-        <mesh position={[-0.5, 0.24, -0.1]} castShadow receiveShadow><boxGeometry args={[0.44, 0.22, 0.88]} /><meshLambertMaterial map={tex.wallPanel} /></mesh>
-        <mesh position={[0.5, 0.24, -0.1]} castShadow receiveShadow><boxGeometry args={[0.44, 0.22, 0.88]} /><meshLambertMaterial map={tex.wallPanel} /></mesh>
-        <mesh position={[0.54, 0.19, 0.52]} castShadow><boxGeometry args={[0.18, 0.14, 0.18]} /><meshLambertMaterial map={tex.woodPlank} /></mesh>
-      </AnimatedStage>
-
-      {/* Stage 3: Structural Framing Pillars before Main Architecture Rises */}
-      <AnimatedStage visible={stage >= 3 && stage < 4} initialSettled={initialCompleteRef.current}>
         {[
-          [-0.64, 0.42, -0.62],
-          [0.64, 0.42, -0.62],
-          [-0.64, 0.42, 0.48],
-          [0.64, 0.42, 0.48],
+          [-0.6, 0.42, -0.58],
+          [0.6, 0.42, -0.58],
+          [-0.6, 0.42, 0.46],
+          [0.6, 0.42, 0.46],
         ].map((pos, i) => (
-          <mesh key={`pil-${i}`} position={pos as [number, number, number]} castShadow>
-            <boxGeometry args={[0.1, 0.58, 0.1]} />
-            <meshLambertMaterial color="#64748b" />
+          <mesh key={`col-${i}`} position={pos as [number, number, number]} castShadow>
+            <boxGeometry args={[0.08, 0.6, 0.08]} />
+            <meshStandardMaterial color={CERAMIC_ALT} roughness={0.42} metalness={0.68} />
           </mesh>
         ))}
-        <mesh position={[0, 0.54, 0.52]} castShadow><boxGeometry args={[0.64, 0.12, 0.2]} /><meshLambertMaterial color="#475569" /></mesh>
+        <mesh position={[0, 0.7, -0.58]} castShadow>
+          <boxGeometry args={[1.28, 0.06, 0.08]} />
+          <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.4} />
+        </mesh>
+        <mesh position={[0, 0.7, 0.46]} castShadow>
+          <boxGeometry args={[1.28, 0.06, 0.08]} />
+          <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.4} />
+        </mesh>
+        <mesh position={[0.52, 0.18, 0.5]} castShadow>
+          <boxGeometry args={[0.18, 0.14, 0.18]} />
+          <meshStandardMaterial map={tex.woodPlank} roughness={0.65} metalness={0.35} />
+        </mesh>
       </AnimatedStage>
 
-      {/* Stage 4–7: Signature Unique Architectural Body per Kind */}
+      {/* Stage 3: Partial Lower Wall Wings & Core Equipment rising */}
+      <AnimatedStage visible={stage >= 3 && stage < 4} initialSettled={initialCompleteRef.current}>
+        <mesh position={[-0.44, 0.28, -0.06]} castShadow receiveShadow>
+          <boxGeometry args={[0.38, 0.3, 0.86]} />
+          <meshStandardMaterial map={tex.wallPanel} roughness={0.55} metalness={0.22} />
+        </mesh>
+        <mesh position={[0.44, 0.28, -0.06]} castShadow receiveShadow>
+          <boxGeometry args={[0.38, 0.3, 0.86]} />
+          <meshStandardMaterial map={tex.wallPanel} roughness={0.55} metalness={0.22} />
+        </mesh>
+        <mesh position={[0, 0.24, -0.06]} castShadow>
+          <cylinderGeometry args={[0.2, 0.22, 0.22, 8]} />
+          <meshStandardMaterial color={SLATE} roughness={0.45} metalness={0.68} />
+        </mesh>
+      </AnimatedStage>
+
+      {/* Stage 4–6: Signature Architectural Body */}
       <SignatureBuildingBody
         kind={kind}
         isComplete={isComplete}
@@ -988,47 +1377,30 @@ export const PixelArchitectElement: React.FC<PixelArchitectElementProps> = ({
         initialSettled={initialCompleteRef.current}
       />
 
-      {/* Stage 5: Perimeter Details & Ground Service Crate */}
+      {/* Stage 5+: Ground Service Equipment Crates */}
       <AnimatedStage visible={stage >= 5} initialSettled={initialCompleteRef.current}>
-        <mesh position={[0.6, 0.2, 0.58]} castShadow>
-          <boxGeometry args={[0.18, 0.14, 0.18]} />
-          <meshLambertMaterial map={tex.woodPlank} />
+        <mesh position={[0.6, 0.19, 0.56]} castShadow>
+          <boxGeometry args={[0.17, 0.13, 0.17]} />
+          <meshStandardMaterial map={tex.woodPlank} roughness={0.62} metalness={0.38} />
         </mesh>
-        <mesh position={[-0.62, 0.19, 0.6]} castShadow>
-          <boxGeometry args={[0.16, 0.12, 0.16]} />
-          <meshLambertMaterial map={tex.hazardStripe} />
+        <mesh position={[-0.62, 0.18, 0.58]} castShadow>
+          <boxGeometry args={[0.15, 0.11, 0.15]} />
+          <meshStandardMaterial map={tex.hazardStripe} roughness={0.55} metalness={0.3} />
         </mesh>
       </AnimatedStage>
 
-      {/* Stage 6: Powered Accent Beacons & Perimeter Lights */}
-      <AnimatedStage visible={stage >= 6} initialSettled={initialCompleteRef.current}>
-        {[
-          [-0.68, 0.28, -0.68],
-          [0.68, 0.28, -0.68],
-          [-0.68, 0.28, 0.68],
-          [0.68, 0.28, 0.68],
-        ].map((pos, i) => (
-          <mesh key={`lamp-${i}`} position={pos as [number, number, number]}>
-            <boxGeometry args={[0.1, 0.1, 0.1]} />
-            <meshBasicMaterial color={isComplete ? '#fbbf24' : '#38bdf8'} />
-          </mesh>
-        ))}
-      </AnimatedStage>
-
-      {/* Stage 7 (Complete): Warm Amber Interior Glow Spill */}
+      {/* Stage 6: Restrained Warm Amber Practical Glow on Completed Building */}
       {isComplete && (
         <pointLight
-          position={[0, 0.58, 0.72]}
-          intensity={isNight ? 2.2 : 0.8}
-          distance={3.8}
-          color="#fbbf24"
+          position={[0, 0.55, 0.72]}
+          intensity={isNight ? 1.8 : 0.45}
+          distance={3.4}
+          color={AMBER_GLOW}
         />
       )}
 
-      {/* In-Scene Completion Fireworks Burst FX */}
       {isCelebrating && <CompletionBurstFX />}
 
-      {/* Active Construction Holographic Laser & Robotic Space Crane */}
       {isBuildingNow && !isComplete && (
         <ActiveConstructionFX pct={pct} isNight={isNight} laserColor={subjectColor} />
       )}

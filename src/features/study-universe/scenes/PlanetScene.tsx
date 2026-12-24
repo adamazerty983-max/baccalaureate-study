@@ -30,19 +30,20 @@ export const PlanetScene: React.FC<PlanetSceneProps> = ({
   const assetPalette = getPlanetAssetPalette(planet);
   return (
     <>
-      <color attach="background" args={[planet.colors.sky]} />
-      <fog attach="fog" args={[planet.colors.sky, 23, 62]} />
-      <ambientLight intensity={0.76} color="#d3e4ff" />
-      <hemisphereLight args={[planet.colors.atmosphere, planet.colors.surface, 0.66]} />
+      <color attach="background" args={['#060a18']} />
+      <fog attach="fog" args={['#060a18', 24, 64]} />
+      <hemisphereLight args={['#8299c7', '#111626', 0.6]} />
       <directionalLight
-        position={[-7, 13, 8]}
-        intensity={2.3}
-        color="#ffe1b1"
+        position={[12, 18, 12]}
+        intensity={2.45}
+        color="#ffe4bd"
         castShadow={shadows}
-        shadow-mapSize-width={shadows ? 768 : 256}
-        shadow-mapSize-height={shadows ? 768 : 256}
+        shadow-mapSize-width={shadows ? 1024 : 256}
+        shadow-mapSize-height={shadows ? 1024 : 256}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.03}
       />
-      <pointLight position={[3, 4, -5]} intensity={3} distance={20} color={planet.colors.atmosphere} />
+      <directionalLight position={[-10, 6, -12]} intensity={0.42} color={planet.colors.atmosphere} />
       <PlanetBoard planet={planet} />
       {getPlanetBuildings(planet.id).map(({ id, blueprint }) => {
         const [x, z] = BUILDING_SITE_POSITIONS[blueprint.siteIndex];
@@ -84,10 +85,14 @@ export const PlanetScene: React.FC<PlanetSceneProps> = ({
 
 const PlanetBoard: React.FC<{ planet: PlanetDefinition }> = ({ planet }) => (
   <group>
-    {/* Faceted underside makes the construction area read as a miniature world. */}
-    <mesh position={[0, -1.82, 0]} scale={[1, 0.34, 1]} receiveShadow>
-      <icosahedronGeometry args={[5.26, 1]} />
+    {/* Multi-layered faceted geological underside giving real floating-island mass */}
+    <mesh position={[0, -0.45, 0]} receiveShadow>
+      <cylinderGeometry args={[5.24, 4.78, 0.85, 16]} />
       <meshStandardMaterial color={planet.colors.surface} roughness={0.94} flatShading />
+    </mesh>
+    <mesh position={[0, -1.95, 0]} scale={[0.92, 0.38, 0.92]} receiveShadow>
+      <icosahedronGeometry args={[4.8, 1]} />
+      <meshStandardMaterial color="#1d2733" roughness={0.96} flatShading />
     </mesh>
     <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
       <circleGeometry args={[5.1, 40]} />
@@ -116,9 +121,9 @@ const TerrainPatch: React.FC<{ position: [number, number, number]; scale: [numbe
   scale,
   color,
 }) => (
-  <mesh position={position} scale={scale} rotation={[-Math.PI / 2, 0, -0.35]}>
-    <circleGeometry args={[1, 9]} />
-    <meshStandardMaterial color={color} roughness={0.92} flatShading transparent opacity={0.62} depthWrite={false} />
+  <mesh position={[position[0], 0.028, position[2]]} scale={[scale[0], scale[2], 1]} rotation={[-Math.PI / 2, 0, -0.35]}>
+    <circleGeometry args={[1, 12]} />
+    <meshStandardMaterial color={color} roughness={0.92} flatShading transparent opacity={0.45} depthWrite={false} />
   </mesh>
 );
 

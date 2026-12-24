@@ -332,94 +332,29 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
     };
   }, []);
 
-  // Auto-advance seamlessly to the next incomplete element during long study sessions
+  // One building per session rule: when the chosen building completes, commit once and bank overflow minutes.
   useEffect(() => {
     if (!activeSession || activeSession.isPaused || !activeElementDef) return;
-    const partToken = `${activeSession.sessionId}:${activeSession.partIndex}`;
+    const partToken = `${activeSession.sessionId}:complete`;
     if (advancingPartRef.current === partToken) return;
 
     const activeElementSeconds = Math.max(0, liveElapsedSeconds - activeSession.elementOffsetSeconds);
     const remainingBefore = getSanctuaryElementRemainingSeconds(sanctuary, activeSession.elementKey);
-    const thresholdSeconds = Math.max(MINIMUM_VALID_SANCTUARY_SECONDS, remainingBefore);
-    if (activeElementSeconds < thresholdSeconds) return;
+    if (remainingBefore <= 0 || activeElementSeconds < remainingBefore) return;
 
     advancingPartRef.current = partToken;
     const completedKey = activeSession.elementKey;
     const completedName = localizeSanctuary(activeElementDef.blueprint.name, locale);
-    const dateKey = activeSession.occurrenceDateKey || formatDateKey(new Date());
-    const partSessionId =
-      activeSession.partIndex === 0
-        ? activeSession.sessionId
-        : `${activeSession.sessionId}-p${activeSession.partIndex}`;
-
     triggerElementCelebration(completedKey);
-    onCommitSanctuarySession?.({
-      sessionId: partSessionId,
-      studySeconds: thresholdSeconds,
-      elementId: completedKey,
-      timeBlockId: activeSession.timeBlockId,
-      occurrenceDateKey: activeSession.occurrenceDateKey,
-      subject: activeSession.subject,
-      title: activeSession.title,
-      dateKey,
-    });
-
-    // Determine next incomplete element across unlocked zones (or next zone if this finishes a zone)
-    const nextCandidate = (() => {
-      const currentZoneEls = getZoneElements(activeElementDef.zone.id);
-      const inCurrentZone = currentZoneEls.find(
-        (el) => el.key !== completedKey && getSanctuaryElementStatus(sanctuary, el.key) !== 'completed'
-      );
-      if (inCurrentZone) return inCurrentZone;
-
-      for (const z of worldZones) {
-        const zEls = getZoneElements(z.id);
-        const openEl = zEls.find(
-          (el) => el.key !== completedKey && getSanctuaryElementStatus(sanctuary, el.key) !== 'completed'
-        );
-        if (openEl) return openEl;
-      }
-      return undefined;
-    })();
-
-    if (nextCandidate) {
-      const nextName = localizeSanctuary(nextCandidate.blueprint.name, locale);
-      setSelectedZoneId(nextCandidate.blueprint.zoneId);
-      setSelectedElementKey(nextCandidate.key);
-      setActiveSession((prev) =>
-        prev && prev.sessionId === activeSession.sessionId && prev.partIndex === activeSession.partIndex
-          ? {
-              ...prev,
-              elementKey: nextCandidate.key,
-              elementOffsetSeconds: prev.elementOffsetSeconds + thresholdSeconds,
-              partIndex: prev.partIndex + 1,
-            }
-          : prev
-      );
-      toast.success(
-        isAr ? `✨ اكتمل ${completedName}!` : language === 'fr' ? `✨ ${completedName} terminé !` : `✨ ${completedName} complete!`,
-        isAr
-          ? `تم الانتقال تلقائياً لبناء: ${nextName}`
-          : language === 'fr'
-            ? `Passage automatique à : ${nextName}`
-            : `Auto-advancing to: ${nextName}`
-      );
-    } else {
-      setActiveSession((prev) =>
-        prev && prev.sessionId === activeSession.sessionId && prev.partIndex === activeSession.partIndex
-          ? {
-              ...prev,
-              elementOffsetSeconds: prev.elementOffsetSeconds + thresholdSeconds,
-              partIndex: prev.partIndex + 1,
-            }
-          : prev
-      );
-      toast.success(
-        isAr ? `🎉 اكتمل ${completedName}!` : language === 'fr' ? `🎉 ${completedName} terminé !` : `🎉 ${completedName} complete!`,
-        isAr ? 'مبروك! أكملت كل مباني هذا العالم.' : 'World complete! Remaining minutes are saved.'
-      );
-    }
-  }, [activeSession, liveElapsedSeconds, sanctuary, activeElementDef, worldZones, locale, isAr, language, onCommitSanctuarySession, toast]);
+    toast.success(
+      isAr ? `✨ اكتمل ${completedName}!` : language === 'fr' ? `✨ ${completedName} terminé !` : `✨ ${completedName} complete!`,
+      isAr
+        ? 'الدقائق الإضافية في هذه الجلسة ستُحفظ كرصيد بناء عند الإنهاء.'
+        : language === 'fr'
+          ? 'Les minutes supplémentaires seront enregistrées en crédit à la fin.'
+          : 'Extra minutes in this session will be saved to Build Credit on finish.'
+    );
+  }, [activeSession, liveElapsedSeconds, sanctuary, activeElementDef, locale, isAr, language, toast]);
 
   const worldProgress = getSanctuaryWorldProgress(sanctuary, currentWorld.id);
   const totalHoursText = formatDurationCompact(sanctuary.totalStudySeconds, locale);
@@ -812,6 +747,7 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
         world={currentWorld}
         sanctuary={sanctuary}
         language={locale}
+        graphicsPreset={universeState.graphicsPreset}
         selectedElementKey={isInspectorOpen ? selectedElementKey : undefined}
         activeBuildElementKey={activeBuildElementKey}
         liveAddedSeconds={activeElementSeconds}
@@ -826,7 +762,7 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
       />
 
       {/* TOP-LEFT / TOP-START HUD: Galaxy Switcher + Day/Night + Zoom + Labels */}
-      <div className="absolute top-3.5 start-3.5 z-20 flex items-center gap-2 flex-wrap">
+      <div className="absolute top-3 start-3 z-20 flex items-center gap-1.5 flex-wrap max-w-[64%]">
         <button
           type="button"
           onClick={() => setViewMode('galaxy')}
@@ -944,10 +880,35 @@ export const StudyUniverseTab: React.FC<StudyUniverseTabProps> = ({
             {ambientEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
           </button>
         )}
+
+        <div
+          className="inline-flex items-center rounded-full bg-slate-900/85 backdrop-blur-md border border-white/15 p-0.5 text-[10px] font-bold shadow-lg"
+          role="group"
+          aria-label={isAr ? 'جودة الرسوميات' : language === 'fr' ? 'Qualité graphique' : 'Graphics quality'}
+        >
+          {(['low', 'medium', 'high'] as UniverseGraphicsPreset[]).map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => onUniverseChange(setGraphicsPreset(universeState, preset))}
+              className={`px-2 py-1 rounded-full transition-colors cursor-pointer ${
+                universeState.graphicsPreset === preset
+                  ? 'bg-sky-600 text-white'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              {preset === 'low'
+                ? isAr ? 'خفيف' : language === 'fr' ? 'Bas' : 'Low'
+                : preset === 'medium'
+                  ? isAr ? 'متوسط' : language === 'fr' ? 'Moy' : 'Med'
+                  : isAr ? 'عالٍ' : language === 'fr' ? 'Haut' : 'High'}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* TOP-RIGHT / TOP-END HUD: World Progress + Baccalaureate Museum + Banked Credits */}
-      <div className="absolute top-3.5 end-3.5 z-20 flex flex-col items-end gap-2">
+      <div className="absolute top-3 end-3 z-20 flex flex-col items-end gap-1.5">
         <div className="flex items-center gap-1.5">
           <button
             type="button"

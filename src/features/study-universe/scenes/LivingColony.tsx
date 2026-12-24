@@ -2,6 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { SanctuaryBiome } from '../sanctuaryTypes';
+import { getPixelTextureSet } from './PixelTextures';
 
 interface LivingColonyProps {
   streak: number;
@@ -10,6 +11,7 @@ interface LivingColonyProps {
   biome?: SanctuaryBiome;
   subjectColor?: string;
   activeBuildPos?: [number, number, number];
+  reducedMotion?: boolean;
 }
 
 type GroundVehicleKind = 'rover4x4' | 'truck6x6' | 'metro_tram' | 'tracked_bot' | 'spider_mech';
@@ -23,7 +25,6 @@ const ROAD_LOOP: Array<[number, number]> = [
   [-2.75, -1.1],
 ];
 
-// Secondary inner colony walkways for EVA Astronauts & Spider Walker Mechs
 const WALK_PATHS: Array<{
   a: [number, number];
   b: [number, number];
@@ -32,15 +33,10 @@ const WALK_PATHS: Array<{
   visorColor: string;
   accentColor: string;
 }> = [
-  { a: [-2.6, 5.05], b: [3.4, 5.05], speed: 0.14, phase: 0.0, visorColor: '#38bdf8', accentColor: '#f59e0b' },
-  { a: [-2.6, -1.42], b: [3.3, -1.42], speed: 0.12, phase: 0.45, visorColor: '#22d3ee', accentColor: '#2563eb' },
-  { a: [1.65, 4.9], b: [1.65, -0.7], speed: 0.15, phase: 0.2, visorColor: '#38bdf8', accentColor: '#f97316' },
-  { a: [0.05, 4.8], b: [0.05, -0.6], speed: 0.13, phase: 0.72, visorColor: '#7dd3fc', accentColor: '#f59e0b' },
-  { a: [-5.6, 4.2], b: [-5.6, 0.3], speed: 0.11, phase: 0.3, visorColor: '#38bdf8', accentColor: '#14b8a6' },
-  { a: [5.95, 3.6], b: [5.95, -1.8], speed: 0.13, phase: 0.55, visorColor: '#22d3ee', accentColor: '#6366f1' },
-  { a: [-3.1, 2.05], b: [-0.2, 2.05], speed: 0.16, phase: 0.12, visorColor: '#38bdf8', accentColor: '#f59e0b' },
-  { a: [1.9, 1.75], b: [5.2, 1.75], speed: 0.14, phase: 0.85, visorColor: '#7dd3fc', accentColor: '#ef4444' },
-  { a: [-0.8, -3.5], b: [4.2, -3.5], speed: 0.12, phase: 0.4, visorColor: '#38bdf8', accentColor: '#0ea5e9' },
+  { a: [-2.4, 5.05], b: [3.2, 5.05], speed: 0.1, phase: 0.0, visorColor: '#38a8d8', accentColor: '#d99536' },
+  { a: [-2.4, -1.42], b: [3.1, -1.42], speed: 0.09, phase: 0.45, visorColor: '#38a8d8', accentColor: '#52789e' },
+  { a: [-5.55, 4.1], b: [-5.55, 0.3], speed: 0.08, phase: 0.3, visorColor: '#38a8d8', accentColor: '#4c7c73' },
+  { a: [5.95, 3.4], b: [5.95, -1.7], speed: 0.09, phase: 0.55, visorColor: '#38a8d8', accentColor: '#697ca3' },
 ];
 
 function sampleLoop(tNorm: number): { x: number; z: number; yaw: number } {
@@ -60,130 +56,193 @@ function sampleLoop(tNorm: number): { x: number; z: number; yaw: number } {
   };
 }
 
-// ===========================================================================
-// CATEGORY 1: WHEELED & LEGGED GROUND MACHINES (Inspiration Sheet Row 4 & 6)
-// ===========================================================================
-
 const WheelPair: React.FC<{ z: number; spread?: number; radius?: number }> = ({
   z,
-  spread = 0.22,
-  radius = 0.095,
+  spread = 0.21,
+  radius = 0.09,
 }) => (
   <>
     {[-spread, spread].map((wx, i) => (
       <group key={i} position={[wx, radius, z]} rotation={[0, 0, Math.PI / 2]}>
         <mesh castShadow>
-          <cylinderGeometry args={[radius, radius, 0.08, 8]} />
-          <meshLambertMaterial color="#1e293b" />
+          <cylinderGeometry args={[radius, radius, 0.075, 10]} />
+          <meshStandardMaterial color="#1f252e" roughness={0.85} metalness={0.2} />
         </mesh>
         <mesh>
-          <cylinderGeometry args={[radius * 0.46, radius * 0.46, 0.09, 6]} />
-          <meshLambertMaterial color="#94a3b8" />
+          <cylinderGeometry args={[radius * 0.45, radius * 0.45, 0.085, 8]} />
+          <meshStandardMaterial color="#8896a8" roughness={0.4} metalness={0.7} />
         </mesh>
       </group>
     ))}
   </>
 );
 
-const GroundVehicleMesh: React.FC<{ kind: GroundVehicleKind; isNight: boolean }> = ({ kind, isNight }) => {
+const CERAMIC = '#cfd8e3';
+const SLATE = '#364252';
+const AMBER = '#d99536';
+const CYAN = '#38a8d8';
+
+const GroundVehicleMesh: React.FC<{
+  kind: GroundVehicleKind;
+  isNight: boolean;
+  reducedMotion: boolean;
+}> = ({ kind, isNight, reducedMotion }) => {
   const legRefs = useRef<Array<THREE.Group | null>>([]);
 
   useFrame(({ clock }) => {
-    if (kind !== 'spider_mech') return;
-    const t = clock.getElapsedTime() * 6.5;
+    if (kind !== 'spider_mech' || reducedMotion) return;
+    const t = clock.getElapsedTime() * 5.2;
     legRefs.current.forEach((leg, idx) => {
       if (!leg) return;
       const side = idx % 2 === 0 ? 1 : -1;
       const phase = idx < 2 ? 0 : Math.PI;
-      leg.rotation.z = side * (0.28 + Math.sin(t + phase + idx * 0.6) * 0.16);
-      leg.rotation.y = Math.cos(t + phase + idx * 0.6) * 0.18;
+      leg.rotation.z = side * (0.26 + Math.sin(t + phase + idx * 0.6) * 0.14);
+      leg.rotation.y = Math.cos(t + phase + idx * 0.6) * 0.15;
     });
   });
 
-  const whiteArmor = '#f8fafc';
-  const slateTrim = '#334155';
-  const amberTrim = '#f59e0b';
-  const cyanGlow = '#38bdf8';
-
   if (kind === 'rover4x4') {
     return (
-      <group scale={0.95}>
-        <WheelPair z={0.2} spread={0.21} radius={0.095} />
-        <WheelPair z={-0.2} spread={0.21} radius={0.095} />
-        {/* Chassis & Orange Fenders */}
-        <mesh position={[0, 0.13, 0]} castShadow><boxGeometry args={[0.38, 0.09, 0.56]} /><meshLambertMaterial color={slateTrim} /></mesh>
-        {/* White Cabin & Blue Windshield */}
-        <mesh position={[0, 0.25, 0.04]} castShadow><boxGeometry args={[0.36, 0.18, 0.38]} /><meshLambertMaterial color={whiteArmor} /></mesh>
-        <mesh position={[0, 0.28, 0.24]}><boxGeometry args={[0.28, 0.11, 0.03]} /><meshBasicMaterial color={cyanGlow} /></mesh>
-        {/* Orange Roof Hatch & Beacon */}
-        <mesh position={[0, 0.36, -0.02]}><boxGeometry args={[0.26, 0.05, 0.24]} /><meshLambertMaterial color={amberTrim} /></mesh>
-        <mesh position={[0, 0.24, -0.22]} castShadow><boxGeometry args={[0.32, 0.16, 0.14]} /><meshLambertMaterial color={amberTrim} /></mesh>
-        <mesh position={[0, 0.15, 0.29]}><boxGeometry args={[0.26, 0.05, 0.03]} /><meshBasicMaterial color={isNight ? '#fef08a' : '#38bdf8'} /></mesh>
+      <group scale={0.94}>
+        <WheelPair z={0.2} spread={0.21} radius={0.09} />
+        <WheelPair z={-0.2} spread={0.21} radius={0.09} />
+        <mesh position={[0, 0.13, 0]} castShadow>
+          <boxGeometry args={[0.37, 0.08, 0.56]} />
+          <meshStandardMaterial color={SLATE} roughness={0.45} metalness={0.68} />
+        </mesh>
+        <mesh position={[0, 0.25, 0.04]} castShadow>
+          <boxGeometry args={[0.35, 0.18, 0.36]} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.48} metalness={0.18} />
+        </mesh>
+        <mesh position={[0, 0.27, 0.225]}>
+          <boxGeometry args={[0.27, 0.1, 0.02]} />
+          <meshStandardMaterial color="#1d354a" emissive={CYAN} emissiveIntensity={0.4} roughness={0.18} metalness={0.4} />
+        </mesh>
+        <mesh position={[0, 0.355, -0.02]}>
+          <boxGeometry args={[0.24, 0.045, 0.22]} />
+          <meshStandardMaterial color={AMBER} roughness={0.5} metalness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.24, -0.21]} castShadow>
+          <boxGeometry args={[0.3, 0.15, 0.14]} />
+          <meshStandardMaterial color="#4a5769" roughness={0.5} metalness={0.5} />
+        </mesh>
+        <mesh position={[0, 0.14, 0.285]}>
+          <boxGeometry args={[0.24, 0.045, 0.02]} />
+          <meshStandardMaterial color="#f5cf84" emissive="#f0b14d" emissiveIntensity={isNight ? 1.4 : 0.4} />
+        </mesh>
       </group>
     );
   }
 
   if (kind === 'truck6x6') {
     return (
-      <group scale={0.96}>
-        {/* 6 Rugged Dark Wheels */}
-        <WheelPair z={0.32} spread={0.23} radius={0.095} />
-        <WheelPair z={-0.02} spread={0.23} radius={0.095} />
-        <WheelPair z={-0.32} spread={0.23} radius={0.095} />
-        {/* Chassis */}
-        <mesh position={[0, 0.14, 0]} castShadow><boxGeometry args={[0.42, 0.09, 0.86]} /><meshLambertMaterial color={slateTrim} /></mesh>
-        {/* White & Orange Cab */}
-        <mesh position={[0, 0.27, 0.24]} castShadow><boxGeometry args={[0.4, 0.2, 0.3]} /><meshLambertMaterial color={whiteArmor} /></mesh>
-        <mesh position={[0, 0.3, 0.4]}><boxGeometry args={[0.3, 0.12, 0.03]} /><meshBasicMaterial color={cyanGlow} /></mesh>
-        {/* Long Orange & Blue Energy Cargo Bed */}
-        <mesh position={[0, 0.28, -0.18]} castShadow><boxGeometry args={[0.42, 0.22, 0.48]} /><meshLambertMaterial color={amberTrim} /></mesh>
-        <mesh position={[0, 0.31, -0.18]}><boxGeometry args={[0.24, 0.19, 0.34]} /><meshBasicMaterial color={cyanGlow} /></mesh>
-        <mesh position={[0, 0.16, 0.44]}><boxGeometry args={[0.28, 0.05, 0.03]} /><meshBasicMaterial color="#fef08a" /></mesh>
+      <group scale={0.94}>
+        <WheelPair z={0.31} spread={0.22} radius={0.09} />
+        <WheelPair z={-0.01} spread={0.22} radius={0.09} />
+        <WheelPair z={-0.31} spread={0.22} radius={0.09} />
+        <mesh position={[0, 0.13, 0]} castShadow>
+          <boxGeometry args={[0.41, 0.085, 0.84]} />
+          <meshStandardMaterial color={SLATE} roughness={0.46} metalness={0.68} />
+        </mesh>
+        <mesh position={[0, 0.27, 0.24]} castShadow>
+          <boxGeometry args={[0.39, 0.19, 0.28]} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.48} metalness={0.18} />
+        </mesh>
+        <mesh position={[0, 0.29, 0.385]}>
+          <boxGeometry args={[0.29, 0.11, 0.02]} />
+          <meshStandardMaterial color="#1d354a" emissive={CYAN} emissiveIntensity={0.38} roughness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.28, -0.18]} castShadow>
+          <boxGeometry args={[0.4, 0.22, 0.46]} />
+          <meshStandardMaterial color="#6e7c8f" roughness={0.5} metalness={0.45} />
+        </mesh>
+        <mesh position={[0, 0.31, -0.18]}>
+          <boxGeometry args={[0.24, 0.18, 0.32]} />
+          <meshStandardMaterial color={AMBER} roughness={0.52} metalness={0.22} />
+        </mesh>
+        <mesh position={[0, 0.15, 0.425]}>
+          <boxGeometry args={[0.26, 0.045, 0.02]} />
+          <meshStandardMaterial color="#f5cf84" emissive="#f0b14d" emissiveIntensity={isNight ? 1.4 : 0.4} />
+        </mesh>
       </group>
     );
   }
 
   if (kind === 'metro_tram') {
     return (
-      <group scale={0.96}>
-        <WheelPair z={0.3} spread={0.2} radius={0.08} />
-        <WheelPair z={-0.3} spread={0.2} radius={0.08} />
-        {/* Sleek Pressurized White & Cobalt Transport Tram */}
-        <mesh position={[0, 0.22, 0]} castShadow><boxGeometry args={[0.4, 0.22, 0.86]} /><meshLambertMaterial color={whiteArmor} /></mesh>
-        <mesh position={[0, 0.35, 0]} castShadow><boxGeometry args={[0.36, 0.06, 0.82]} /><meshLambertMaterial color="#2563eb" /></mesh>
-        <mesh position={[0, 0.25, 0.44]}><boxGeometry args={[0.28, 0.12, 0.03]} /><meshBasicMaterial color={cyanGlow} /></mesh>
-        <mesh position={[0.21, 0.24, 0]}><boxGeometry args={[0.02, 0.09, 0.56]} /><meshBasicMaterial color={cyanGlow} /></mesh>
-        <mesh position={[-0.21, 0.24, 0]}><boxGeometry args={[0.02, 0.09, 0.56]} /><meshBasicMaterial color={cyanGlow} /></mesh>
+      <group scale={0.95}>
+        <WheelPair z={0.29} spread={0.19} radius={0.075} />
+        <WheelPair z={-0.29} spread={0.19} radius={0.075} />
+        <mesh position={[0, 0.21, 0]} castShadow>
+          <boxGeometry args={[0.38, 0.21, 0.84]} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.46} metalness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.33, 0]} castShadow>
+          <boxGeometry args={[0.35, 0.055, 0.8]} />
+          <meshStandardMaterial color={SLATE} roughness={0.42} metalness={0.65} />
+        </mesh>
+        <mesh position={[0, 0.24, 0.425]}>
+          <boxGeometry args={[0.26, 0.11, 0.02]} />
+          <meshStandardMaterial color="#1d354a" emissive={CYAN} emissiveIntensity={0.42} roughness={0.2} />
+        </mesh>
+        <mesh position={[0.195, 0.23, 0]}>
+          <boxGeometry args={[0.02, 0.08, 0.54]} />
+          <meshStandardMaterial color={CYAN} emissive={CYAN} emissiveIntensity={0.45} />
+        </mesh>
+        <mesh position={[-0.195, 0.23, 0]}>
+          <boxGeometry args={[0.02, 0.08, 0.54]} />
+          <meshStandardMaterial color={CYAN} emissive={CYAN} emissiveIntensity={0.45} />
+        </mesh>
       </group>
     );
   }
 
   if (kind === 'tracked_bot') {
     return (
-      <group scale={0.92}>
-        {/* Continuous Left/Right Treads */}
-        <mesh position={[-0.18, 0.08, 0]} castShadow><boxGeometry args={[0.1, 0.14, 0.44]} /><meshLambertMaterial color="#1e293b" /></mesh>
-        <mesh position={[0.18, 0.08, 0]} castShadow><boxGeometry args={[0.1, 0.14, 0.44]} /><meshLambertMaterial color="#1e293b" /></mesh>
-        {/* Autonomous Box Body & Sensor Head */}
-        <mesh position={[0, 0.2, 0]} castShadow><boxGeometry args={[0.3, 0.18, 0.34]} /><meshLambertMaterial color={whiteArmor} /></mesh>
-        <mesh position={[0, 0.2, 0.18]}><boxGeometry args={[0.2, 0.08, 0.02]} /><meshBasicMaterial color={amberTrim} /></mesh>
-        <mesh position={[0, 0.36, 0.04]} castShadow><boxGeometry args={[0.16, 0.14, 0.16]} /><meshLambertMaterial color={amberTrim} /></mesh>
-        <mesh position={[0, 0.37, 0.13]}><boxGeometry args={[0.1, 0.07, 0.02]} /><meshBasicMaterial color={cyanGlow} /></mesh>
+      <group scale={0.9}>
+        <mesh position={[-0.17, 0.075, 0]} castShadow>
+          <boxGeometry args={[0.09, 0.13, 0.42]} />
+          <meshStandardMaterial color="#1f252e" roughness={0.85} metalness={0.2} />
+        </mesh>
+        <mesh position={[0.17, 0.075, 0]} castShadow>
+          <boxGeometry args={[0.09, 0.13, 0.42]} />
+          <meshStandardMaterial color="#1f252e" roughness={0.85} metalness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.19, 0]} castShadow>
+          <boxGeometry args={[0.28, 0.17, 0.32]} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.48} metalness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.34, 0.04]} castShadow>
+          <boxGeometry args={[0.15, 0.13, 0.15]} />
+          <meshStandardMaterial color={AMBER} roughness={0.5} metalness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.35, 0.12]}>
+          <boxGeometry args={[0.09, 0.06, 0.02]} />
+          <meshStandardMaterial color={CYAN} emissive={CYAN} emissiveIntensity={0.7} />
+        </mesh>
       </group>
     );
   }
 
-  // spider_mech (4-Legged Articulated Walker from Asset Sheet Row 4 Col 3!)
   return (
-    <group scale={0.92}>
-      <mesh position={[0, 0.28, 0]} castShadow><cylinderGeometry args={[0.18, 0.2, 0.14, 8]} /><meshLambertMaterial color={whiteArmor} /></mesh>
-      <mesh position={[0, 0.36, 0]} castShadow><sphereGeometry args={[0.14, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.5]} /><meshLambertMaterial color="#cbd5e1" /></mesh>
-      <mesh position={[0, 0.29, 0.17]}><boxGeometry args={[0.14, 0.06, 0.04]} /><meshBasicMaterial color={cyanGlow} /></mesh>
+    <group scale={0.9}>
+      <mesh position={[0, 0.27, 0]} castShadow>
+        <cylinderGeometry args={[0.17, 0.19, 0.14, 8]} />
+        <meshStandardMaterial color={CERAMIC} roughness={0.46} metalness={0.25} flatShading />
+      </mesh>
+      <mesh position={[0, 0.35, 0]} castShadow>
+        <sphereGeometry args={[0.13, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
+        <meshStandardMaterial color="#8b99ad" roughness={0.42} metalness={0.6} flatShading />
+      </mesh>
+      <mesh position={[0, 0.28, 0.16]}>
+        <boxGeometry args={[0.12, 0.05, 0.03]} />
+        <meshStandardMaterial color={CYAN} emissive={CYAN} emissiveIntensity={0.75} />
+      </mesh>
       {[
-        [-0.14, 0.24, 0.14],
-        [0.14, 0.24, 0.14],
-        [-0.14, 0.24, -0.14],
-        [0.14, 0.24, -0.14],
+        [-0.13, 0.23, 0.13],
+        [0.13, 0.23, 0.13],
+        [-0.13, 0.23, -0.13],
+        [0.13, 0.23, -0.13],
       ].map(([lx, ly, lz], idx) => (
         <group
           key={idx}
@@ -192,13 +251,13 @@ const GroundVehicleMesh: React.FC<{ kind: GroundVehicleKind; isNight: boolean }>
           }}
           position={[lx, ly, lz]}
         >
-          <mesh position={[lx > 0 ? 0.12 : -0.12, -0.02, 0]} castShadow>
-            <boxGeometry args={[0.24, 0.055, 0.055]} />
-            <meshLambertMaterial color="#64748b" />
+          <mesh position={[lx > 0 ? 0.11 : -0.11, -0.02, 0]} castShadow>
+            <boxGeometry args={[0.22, 0.05, 0.05]} />
+            <meshStandardMaterial color="#59687a" roughness={0.45} metalness={0.68} />
           </mesh>
-          <mesh position={[lx > 0 ? 0.22 : -0.22, -0.14, 0]} castShadow>
-            <boxGeometry args={[0.06, 0.22, 0.06]} />
-            <meshLambertMaterial color="#475569" />
+          <mesh position={[lx > 0 ? 0.2 : -0.2, -0.13, 0]} castShadow>
+            <boxGeometry args={[0.055, 0.21, 0.055]} />
+            <meshStandardMaterial color={SLATE} roughness={0.45} metalness={0.72} />
           </mesh>
         </group>
       ))}
@@ -212,26 +271,28 @@ const PatrollingGroundUnit: React.FC<{
   phase: number;
   direction: 1 | -1;
   isNight: boolean;
-}> = ({ kind, speed, phase, direction, isNight }) => {
+  reducedMotion: boolean;
+}> = ({ kind, speed, phase, direction, isNight, reducedMotion }) => {
   const groupRef = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     const g = groupRef.current;
     if (!g) return;
-    const tNorm = clock.getElapsedTime() * speed * direction + phase;
+    const t = reducedMotion ? 0 : clock.getElapsedTime();
+    const tNorm = t * speed * direction + phase;
     const { x, z, yaw } = sampleLoop(tNorm);
-    const bob = kind === 'spider_mech' ? Math.abs(Math.sin(clock.getElapsedTime() * 6.5)) * 0.03 : 0;
-    g.position.set(x, 0.22 + bob, z);
+    const bob = !reducedMotion && kind === 'spider_mech' ? Math.abs(Math.sin(t * 5.2)) * 0.025 : 0;
+    // Tires sit flush on the road deck surface at y = 0.24
+    g.position.set(x, 0.24 + bob, z);
     g.rotation.y = direction === 1 ? yaw : yaw + Math.PI;
   });
 
   return (
     <group ref={groupRef}>
-      <GroundVehicleMesh kind={kind} isNight={isNight} />
+      <GroundVehicleMesh kind={kind} isNight={isNight} reducedMotion={reducedMotion} />
     </group>
   );
 };
 
-// EVA Sci-Fi Astronaut Villager (Atlas-2 Bottom Right)
 const SpaceAstronaut: React.FC<{
   a: [number, number];
   b: [number, number];
@@ -239,7 +300,8 @@ const SpaceAstronaut: React.FC<{
   phase: number;
   visorColor: string;
   accentColor: string;
-}> = ({ a, b, speed, phase, visorColor, accentColor }) => {
+  reducedMotion: boolean;
+}> = ({ a, b, speed, phase, visorColor, accentColor, reducedMotion }) => {
   const groupRef = useRef<THREE.Group>(null);
   const leftLegRef = useRef<THREE.Mesh>(null);
   const rightLegRef = useRef<THREE.Mesh>(null);
@@ -247,8 +309,9 @@ const SpaceAstronaut: React.FC<{
   useFrame(({ clock }) => {
     const g = groupRef.current;
     if (!g) return;
-    const t = clock.getElapsedTime() * speed + phase;
-    const raw = (t % 2 + 2) % 2;
+    const tRaw = reducedMotion ? 0 : clock.getElapsedTime();
+    const t = tRaw * speed + phase;
+    const raw = ((t % 2) + 2) % 2;
     const forward = raw <= 1;
     const u = forward ? raw : 2 - raw;
 
@@ -257,36 +320,49 @@ const SpaceAstronaut: React.FC<{
     const dx = forward ? b[0] - a[0] : a[0] - b[0];
     const dz = forward ? b[1] - a[1] : a[1] - b[1];
 
-    const step = clock.getElapsedTime() * 8.5 + phase * 4;
-    g.position.set(x, 0.23 + Math.abs(Math.sin(step)) * 0.025, z);
+    const step = tRaw * 6.5 + phase * 4;
+    g.position.set(x, 0.24 + (reducedMotion ? 0 : Math.abs(Math.sin(step)) * 0.02), z);
     g.rotation.y = Math.atan2(dx, dz);
 
-    if (leftLegRef.current && rightLegRef.current) {
-      leftLegRef.current.rotation.x = Math.sin(step) * 0.42;
-      rightLegRef.current.rotation.x = -Math.sin(step) * 0.42;
+    if (!reducedMotion && leftLegRef.current && rightLegRef.current) {
+      leftLegRef.current.rotation.x = Math.sin(step) * 0.36;
+      rightLegRef.current.rotation.x = -Math.sin(step) * 0.36;
     }
   });
 
   return (
     <group ref={groupRef}>
-      {/* EVA White Boots / Legs */}
-      <mesh ref={leftLegRef} position={[-0.045, 0.08, 0]} castShadow><boxGeometry args={[0.065, 0.14, 0.075]} /><meshLambertMaterial color="#f8fafc" /></mesh>
-      <mesh ref={rightLegRef} position={[0.045, 0.08, 0]} castShadow><boxGeometry args={[0.065, 0.14, 0.075]} /><meshLambertMaterial color="#f8fafc" /></mesh>
-      {/* EVA Suit Torso */}
-      <mesh position={[0, 0.22, 0]} castShadow><boxGeometry args={[0.17, 0.17, 0.12]} /><meshLambertMaterial color="#f8fafc" /></mesh>
-      <mesh position={[0, 0.23, 0.065]}><boxGeometry args={[0.09, 0.08, 0.02]} /><meshLambertMaterial color={accentColor} /></mesh>
-      {/* Jetpack */}
-      <mesh position={[0, 0.22, -0.08]} castShadow><boxGeometry args={[0.13, 0.14, 0.06]} /><meshLambertMaterial color="#334155" /></mesh>
-      {/* Helmet + Glowing Cyan Visor */}
-      <mesh position={[0, 0.37, 0]} castShadow><boxGeometry args={[0.15, 0.14, 0.15]} /><meshLambertMaterial color="#ffffff" /></mesh>
-      <mesh position={[0, 0.37, 0.078]}><boxGeometry args={[0.11, 0.08, 0.02]} /><meshBasicMaterial color={visorColor} /></mesh>
+      <mesh ref={leftLegRef} position={[-0.042, 0.075, 0]} castShadow>
+        <boxGeometry args={[0.06, 0.14, 0.07]} />
+        <meshStandardMaterial color={CERAMIC} roughness={0.62} />
+      </mesh>
+      <mesh ref={rightLegRef} position={[0.042, 0.075, 0]} castShadow>
+        <boxGeometry args={[0.06, 0.14, 0.07]} />
+        <meshStandardMaterial color={CERAMIC} roughness={0.62} />
+      </mesh>
+      <mesh position={[0, 0.21, 0]} castShadow>
+        <boxGeometry args={[0.16, 0.16, 0.11]} />
+        <meshStandardMaterial color={CERAMIC} roughness={0.58} />
+      </mesh>
+      <mesh position={[0, 0.22, 0.06]}>
+        <boxGeometry args={[0.08, 0.07, 0.02]} />
+        <meshStandardMaterial color={accentColor} roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.21, -0.075]} castShadow>
+        <boxGeometry args={[0.12, 0.13, 0.055]} />
+        <meshStandardMaterial color={SLATE} roughness={0.48} metalness={0.6} />
+      </mesh>
+      <mesh position={[0, 0.35, 0]} castShadow>
+        <boxGeometry args={[0.14, 0.13, 0.14]} />
+        <meshStandardMaterial color="#dce4ec" roughness={0.42} />
+      </mesh>
+      <mesh position={[0, 0.35, 0.073]}>
+        <boxGeometry args={[0.1, 0.07, 0.02]} />
+        <meshStandardMaterial color={visorColor} emissive={visorColor} emissiveIntensity={0.65} roughness={0.2} />
+      </mesh>
     </group>
   );
 };
-
-// ===========================================================================
-// CATEGORY 2: FLYING MACHINES (Quad-Rotor Drone, Eye-Bot, Cross-Probe, Shuttles)
-// ===========================================================================
 
 const FlyingDrone: React.FC<{
   kind: FlyingDroneKind;
@@ -296,74 +372,75 @@ const FlyingDrone: React.FC<{
   speed: number;
   phase: number;
   accentColor?: string;
-}> = ({ kind, center, orbitRadius, altitude, speed, phase, accentColor = '#38bdf8' }) => {
+  reducedMotion: boolean;
+}> = ({ kind, center, orbitRadius, altitude, speed, phase, accentColor = CYAN, reducedMotion }) => {
   const ref = useRef<THREE.Group>(null);
   const rotorsRef = useRef<THREE.Group>(null);
 
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
+    const t = reducedMotion ? 0 : clock.getElapsedTime();
     if (ref.current) {
       const a = t * speed + phase;
       const x = center[0] + Math.cos(a) * orbitRadius;
       const z = center[1] + Math.sin(a) * orbitRadius;
-      const y = altitude + Math.sin(t * 2.5 + phase) * 0.12;
+      const y = altitude + Math.sin(t * 2.0 + phase) * 0.1;
       ref.current.position.set(x, y, z);
       ref.current.rotation.y = -a + (speed >= 0 ? 0 : Math.PI);
     }
-    if (rotorsRef.current) {
-      rotorsRef.current.rotation.y = t * 14;
+    if (rotorsRef.current && !reducedMotion) {
+      rotorsRef.current.rotation.y = t * 12;
     }
   });
 
   if (kind === 'scout_eye') {
     return (
       <group ref={ref}>
-        <mesh castShadow><sphereGeometry args={[0.15, 8, 6]} /><meshLambertMaterial color="#f8fafc" /></mesh>
-        <mesh position={[-0.05, 0.02, 0.14]}><boxGeometry args={[0.045, 0.055, 0.03]} /><meshBasicMaterial color="#38bdf8" /></mesh>
-        <mesh position={[0.05, 0.02, 0.14]}><boxGeometry args={[0.045, 0.055, 0.03]} /><meshBasicMaterial color="#38bdf8" /></mesh>
-        <mesh position={[-0.18, 0.06, -0.04]} rotation={[0, 0, 0.35]}><boxGeometry args={[0.1, 0.18, 0.06]} /><meshLambertMaterial color="#2563eb" /></mesh>
-        <mesh position={[0.18, 0.06, -0.04]} rotation={[0, 0, -0.35]}><boxGeometry args={[0.1, 0.18, 0.06]} /><meshLambertMaterial color="#2563eb" /></mesh>
-        <mesh position={[0, -0.17, 0]}><boxGeometry args={[0.08, 0.04, 0.08]} /><meshBasicMaterial color="#38bdf8" /></mesh>
+        <mesh castShadow>
+          <sphereGeometry args={[0.13, 10, 8]} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.42} metalness={0.3} />
+        </mesh>
+        <mesh position={[0, 0.02, 0.12]}>
+          <boxGeometry args={[0.11, 0.05, 0.025]} />
+          <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={0.85} />
+        </mesh>
+        <mesh position={[-0.16, 0.04, -0.03]} rotation={[0, 0, 0.3]}>
+          <boxGeometry args={[0.08, 0.15, 0.05]} />
+          <meshStandardMaterial color={SLATE} roughness={0.45} metalness={0.68} />
+        </mesh>
+        <mesh position={[0.16, 0.04, -0.03]} rotation={[0, 0, -0.3]}>
+          <boxGeometry args={[0.08, 0.15, 0.05]} />
+          <meshStandardMaterial color={SLATE} roughness={0.45} metalness={0.68} />
+        </mesh>
       </group>
     );
   }
 
-  if (kind === 'cross_probe') {
-    return (
-      <group ref={ref}>
-        <mesh castShadow><boxGeometry args={[0.2, 0.2, 0.2]} /><meshLambertMaterial color="#e2e8f0" /></mesh>
-        <mesh position={[0, 0.14, 0]}><cylinderGeometry args={[0.07, 0.07, 0.08, 8]} /><meshBasicMaterial color="#38bdf8" /></mesh>
-        {[
-          [-0.16, 0],
-          [0.16, 0],
-          [0, -0.16],
-          [0, 0.16],
-        ].map(([tx, tz], i) => (
-          <group key={i} position={[tx, -0.02, tz]}>
-            <mesh><cylinderGeometry args={[0.055, 0.065, 0.14, 6]} /><meshLambertMaterial color="#334155" /></mesh>
-            <mesh position={[0, -0.1, 0]}><boxGeometry args={[0.06, 0.08, 0.06]} /><meshBasicMaterial color="#7dd3fc" /></mesh>
-          </group>
-        ))}
-      </group>
-    );
-  }
-
-  // quadrotor (Asset Sheet Row 3 Col 6)
   return (
     <group ref={ref}>
-      <mesh castShadow><boxGeometry args={[0.22, 0.1, 0.22]} /><meshLambertMaterial color="#f8fafc" /></mesh>
-      <mesh position={[0, 0.07, 0]}><boxGeometry args={[0.12, 0.04, 0.12]} /><meshLambertMaterial color="#f59e0b" /></mesh>
-      <mesh position={[0, -0.07, 0]}><boxGeometry args={[0.1, 0.04, 0.1]} /><meshBasicMaterial color={accentColor} /></mesh>
+      <mesh castShadow>
+        <boxGeometry args={[0.2, 0.09, 0.2]} />
+        <meshStandardMaterial color={CERAMIC} roughness={0.45} metalness={0.28} />
+      </mesh>
+      <mesh position={[0, 0.06, 0]}>
+        <boxGeometry args={[0.1, 0.035, 0.1]} />
+        <meshStandardMaterial color={AMBER} roughness={0.48} metalness={0.25} />
+      </mesh>
       <group ref={rotorsRef}>
         {[
-          [-0.19, -0.19],
-          [0.19, -0.19],
-          [-0.19, 0.19],
-          [0.19, 0.19],
+          [-0.17, -0.17],
+          [0.17, -0.17],
+          [-0.17, 0.17],
+          [0.17, 0.17],
         ].map(([rx, rz], i) => (
-          <group key={i} position={[rx, 0.04, rz]}>
-            <mesh><boxGeometry args={[0.16, 0.018, 0.035]} /><meshBasicMaterial color={accentColor} /></mesh>
-            <mesh><boxGeometry args={[0.035, 0.018, 0.16]} /><meshBasicMaterial color="#7dd3fc" /></mesh>
+          <group key={i} position={[rx, 0.035, rz]}>
+            <mesh>
+              <boxGeometry args={[0.14, 0.014, 0.028]} />
+              <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={0.65} />
+            </mesh>
+            <mesh>
+              <boxGeometry args={[0.028, 0.014, 0.14]} />
+              <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={0.65} />
+            </mesh>
           </group>
         ))}
       </group>
@@ -371,88 +448,86 @@ const FlyingDrone: React.FC<{
   );
 };
 
-// High-Orbit Swept-Wing Shuttles (Atlas-1 Row 6 Col 6 & Col 8)
 const OrbitalShuttle: React.FC<{
   speed: number;
   phase: number;
   altitude: number;
   accent: string;
-  isCargo?: boolean;
-}> = ({ speed, phase, altitude, accent, isCargo = false }) => {
+  reducedMotion: boolean;
+}> = ({ speed, phase, altitude, accent, reducedMotion }) => {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     const g = ref.current;
     if (!g) return;
-    const t = clock.getElapsedTime();
+    const t = reducedMotion ? 0 : clock.getElapsedTime();
     const a = t * speed + phase;
-    const rx = isCargo ? 8.6 : 7.4;
-    const rz = isCargo ? 7.8 : 6.8;
-    const x = Math.cos(a) * rx;
-    const z = Math.sin(a) * rz;
-    const dx = -Math.sin(a) * rx * speed;
-    const dz = Math.cos(a) * rz * speed;
+    const x = Math.cos(a) * 8.2;
+    const z = Math.sin(a) * 7.4;
+    const dx = -Math.sin(a) * 8.2 * speed;
+    const dz = Math.cos(a) * 7.4 * speed;
 
-    g.position.set(x, altitude + Math.sin(t * 1.4 + phase) * 0.2, z);
+    g.position.set(x, altitude + Math.sin(t * 1.1 + phase) * 0.18, z);
     g.rotation.y = Math.atan2(dx, dz);
-    g.rotation.z = speed > 0 ? -0.09 : 0.09;
+    g.rotation.z = speed > 0 ? -0.07 : 0.07;
   });
 
   return (
-    <group ref={ref} scale={isCargo ? 1.1 : 0.95}>
-      <mesh castShadow><boxGeometry args={[0.3, 0.16, 0.92]} /><meshLambertMaterial color="#f8fafc" /></mesh>
-      <mesh position={[0, 0.02, 0.42]}><boxGeometry args={[0.2, 0.11, 0.2]} /><meshLambertMaterial color={accent} /></mesh>
-      <mesh position={[0, 0.09, 0.22]}><boxGeometry args={[0.18, 0.08, 0.24]} /><meshBasicMaterial color="#38bdf8" /></mesh>
-      {/* Swept Wings + Wingtip Jet Pods */}
-      <mesh position={[0, -0.01, -0.1]} castShadow><boxGeometry args={[0.96, 0.05, 0.34]} /><meshLambertMaterial color="#cbd5e1" /></mesh>
-      <mesh position={[-0.44, 0.02, -0.16]}><boxGeometry args={[0.1, 0.1, 0.28]} /><meshLambertMaterial color="#334155" /></mesh>
-      <mesh position={[0.44, 0.02, -0.16]}><boxGeometry args={[0.1, 0.1, 0.28]} /><meshLambertMaterial color="#334155" /></mesh>
-      <mesh position={[-0.44, 0.02, -0.34]}><boxGeometry args={[0.08, 0.08, 0.14]} /><meshBasicMaterial color="#38bdf8" /></mesh>
-      <mesh position={[0.44, 0.02, -0.34]}><boxGeometry args={[0.08, 0.08, 0.14]} /><meshBasicMaterial color="#38bdf8" /></mesh>
-      {/* Main Twin Cyan Thruster Plumes */}
-      <mesh position={[-0.08, 0, -0.54]}><boxGeometry args={[0.1, 0.1, 0.22]} /><meshBasicMaterial color="#7dd3fc" /></mesh>
-      <mesh position={[0.08, 0, -0.54]}><boxGeometry args={[0.1, 0.1, 0.22]} /><meshBasicMaterial color="#7dd3fc" /></mesh>
+    <group ref={ref} scale={0.9}>
+      <mesh castShadow>
+        <boxGeometry args={[0.28, 0.14, 0.9]} />
+        <meshStandardMaterial color={CERAMIC} roughness={0.4} metalness={0.3} />
+      </mesh>
+      <mesh position={[0, 0.02, 0.4]}>
+        <boxGeometry args={[0.18, 0.1, 0.18]} />
+        <meshStandardMaterial color={accent} roughness={0.45} metalness={0.28} />
+      </mesh>
+      <mesh position={[0, 0.085, 0.2]}>
+        <boxGeometry args={[0.16, 0.07, 0.22]} />
+        <meshStandardMaterial color="#1b344d" emissive={CYAN} emissiveIntensity={0.4} roughness={0.18} />
+      </mesh>
+      <mesh position={[0, -0.01, -0.1]} castShadow>
+        <boxGeometry args={[0.92, 0.045, 0.3]} />
+        <meshStandardMaterial color="#8b99ad" roughness={0.42} metalness={0.62} />
+      </mesh>
+      <mesh position={[-0.08, 0, -0.5]}>
+        <boxGeometry args={[0.08, 0.08, 0.18]} />
+        <meshStandardMaterial color="#7ccff0" emissive={CYAN} emissiveIntensity={1.15} />
+      </mesh>
+      <mesh position={[0.08, 0, -0.5]}>
+        <boxGeometry args={[0.08, 0.08, 0.18]} />
+        <meshStandardMaterial color="#7ccff0" emissive={CYAN} emissiveIntensity={1.15} />
+      </mesh>
     </group>
   );
 };
 
-// Floating Hover-Skiff gliding smoothly over the Colony Canal
-const CanalHoverSkiff: React.FC<{ biome: SanctuaryBiome }> = ({ biome }) => {
-  const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    const g = ref.current;
-    if (!g) return;
-    const t = clock.getElapsedTime();
-    const z = 1.2 + Math.sin(t * 0.35) * 3.1;
-    const dir = Math.cos(t * 0.35) >= 0 ? 0 : Math.PI;
-    g.position.set(0.85, 0.28 + Math.sin(t * 3.0) * 0.025, z);
-    g.rotation.y = dir;
-  });
-
-  return (
-    <group ref={ref}>
-      <mesh castShadow><boxGeometry args={[0.32, 0.11, 0.56]} /><meshLambertMaterial color="#f8fafc" /></mesh>
-      <mesh position={[0, 0.08, 0.04]}><boxGeometry args={[0.2, 0.07, 0.24]} /><meshBasicMaterial color={biome === 'volcanic' ? '#fb923c' : '#38bdf8'} /></mesh>
-      <mesh position={[0, -0.02, 0.3]}><boxGeometry args={[0.18, 0.04, 0.05]} /><meshBasicMaterial color="#fef08a" /></mesh>
-    </group>
-  );
-};
-
-// Cliffside Rotating Deep-Space Telemetry Radar Dish
-const CliffRadarDish: React.FC = () => {
+const CliffRadarDish: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) => {
   const dishRef = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    if (dishRef.current) {
-      dishRef.current.rotation.y = Math.sin(clock.getElapsedTime() * 0.45) * 1.1;
+    if (dishRef.current && !reducedMotion) {
+      dishRef.current.rotation.y = Math.sin(clock.getElapsedTime() * 0.38) * 1.05;
     }
   });
 
   return (
-    <group position={[-4.5, 1.35, -3.6]} scale={0.95}>
-      <mesh position={[0, 0.15, 0]} castShadow><boxGeometry args={[0.36, 0.3, 0.36]} /><meshLambertMaterial color="#f1f5f9" /></mesh>
-      <mesh position={[0, 0.35, 0]}><cylinderGeometry args={[0.12, 0.16, 0.22, 8]} /><meshLambertMaterial color="#334155" /></mesh>
+    <group position={[-4.55, 1.32, -3.6]} scale={0.92}>
+      <mesh position={[0, 0.15, 0]} castShadow>
+        <boxGeometry args={[0.38, 0.3, 0.38]} />
+        <meshStandardMaterial color={CERAMIC} roughness={0.46} metalness={0.22} />
+      </mesh>
+      <mesh position={[0, 0.36, 0]}>
+        <cylinderGeometry args={[0.1, 0.15, 0.24, 8]} />
+        <meshStandardMaterial color={SLATE} roughness={0.42} metalness={0.72} />
+      </mesh>
       <group ref={dishRef} position={[0, 0.52, 0]}>
-        <mesh rotation={[0.58, 0, 0]} castShadow><cylinderGeometry args={[0.4, 0.1, 0.15, 10]} /><meshLambertMaterial color="#f8fafc" /></mesh>
-        <mesh position={[0, 0.14, 0.12]}><boxGeometry args={[0.07, 0.07, 0.22]} /><meshBasicMaterial color="#38bdf8" /></mesh>
+        <mesh rotation={[0.6, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.38, 0.08, 0.14, 12]} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.4} metalness={0.28} />
+        </mesh>
+        <mesh position={[0, 0.15, 0.13]}>
+          <boxGeometry args={[0.06, 0.06, 0.2]} />
+          <meshStandardMaterial color={CYAN} emissive={CYAN} emissiveIntensity={0.85} />
+        </mesh>
       </group>
     </group>
   );
@@ -463,15 +538,16 @@ export const LivingColony: React.FC<LivingColonyProps> = ({
   completedCount,
   isNight,
   biome = 'lush',
-  subjectColor = '#38bdf8',
+  subjectColor = CYAN,
   activeBuildPos,
+  reducedMotion = false,
 }) => {
+  const tex = useMemo(() => getPixelTextureSet(), []);
   const activityScore = streak + completedCount;
 
-  const walkerCount = Math.min(WALK_PATHS.length, Math.max(4, 4 + Math.floor(activityScore / 2)));
-  const groundCount = Math.min(5, Math.max(3, 3 + Math.floor(activityScore / 4)));
-  const droneCount = Math.min(5, Math.max(3, 3 + Math.floor(activityScore / 4)));
-  const showSecondShuttle = activityScore >= 2;
+  const walkerCount = Math.min(WALK_PATHS.length, Math.max(2, 2 + Math.floor(activityScore / 3)));
+  const groundCount = Math.min(4, Math.max(2, 2 + Math.floor(activityScore / 4)));
+  const droneCount = Math.min(3, Math.max(2, 2 + Math.floor(activityScore / 5)));
 
   const groundFleet: Array<{
     kind: GroundVehicleKind;
@@ -480,86 +556,92 @@ export const LivingColony: React.FC<LivingColonyProps> = ({
     direction: 1 | -1;
   }> = useMemo(
     () => [
-      { kind: 'rover4x4', speed: 0.055, phase: 0.05, direction: 1 },
-      { kind: 'truck6x6', speed: 0.042, phase: 0.36, direction: -1 },
-      { kind: 'spider_mech', speed: 0.048, phase: 0.64, direction: 1 },
-      { kind: 'metro_tram', speed: 0.05, phase: 0.82, direction: -1 },
-      { kind: 'tracked_bot', speed: 0.045, phase: 0.22, direction: 1 },
+      { kind: 'rover4x4', speed: 0.042, phase: 0.08, direction: 1 },
+      { kind: 'truck6x6', speed: 0.032, phase: 0.42, direction: -1 },
+      { kind: 'spider_mech', speed: 0.036, phase: 0.68, direction: 1 },
+      { kind: 'metro_tram', speed: 0.038, phase: 0.86, direction: -1 },
     ],
     []
   );
 
-  const flyingKinds: FlyingDroneKind[] = ['quadrotor', 'scout_eye', 'cross_probe', 'quadrotor', 'scout_eye'];
+  const flyingKinds: FlyingDroneKind[] = ['quadrotor', 'scout_eye', 'cross_probe'];
   const droneCenter: [number, number] = activeBuildPos ? [activeBuildPos[0], activeBuildPos[2]] : [0.3, 1.0];
-
-  const laneColor =
-    biome === 'volcanic'
-      ? (isNight ? '#2b2330' : '#4a3d52')
-      : biome === 'crystal'
-        ? (isNight ? '#342254' : '#583f8a')
-        : isNight
-          ? '#334155'
-          : '#ebd6a7';
-  const railColor =
-    biome === 'volcanic'
-      ? '#fb923c'
-      : biome === 'crystal'
-        ? '#c084fc'
-        : '#38bdf8';
+  const railColor = biome === 'volcanic' ? '#e66c28' : biome === 'crystal' ? '#a67de8' : CYAN;
 
   return (
     <group>
-      {/* Colony Roadway Loop & Canal Overpasses (Warm sunlit sandy path in Day / Sleek alloy in Night) */}
-      <group position={[0, 0.228, 0]}>
-        <mesh position={[0.4, 0, 5.4]} receiveShadow><boxGeometry args={[6.9, 0.022, 0.56]} /><meshLambertMaterial color={laneColor} /></mesh>
-        <mesh position={[0.4, 0, -1.1]} receiveShadow><boxGeometry args={[6.9, 0.022, 0.56]} /><meshLambertMaterial color={laneColor} /></mesh>
-        <mesh position={[-2.75, 0, 2.15]} receiveShadow><boxGeometry args={[0.56, 0.022, 6.9]} /><meshLambertMaterial color={laneColor} /></mesh>
-        <mesh position={[3.55, 0, 2.15]} receiveShadow><boxGeometry args={[0.56, 0.022, 6.9]} /><meshLambertMaterial color={laneColor} /></mesh>
+      {/* Integrated Dark-Slate Colony Road Loop & Canal Overpasses */}
+      <group position={[0, 0.23, 0]}>
+        <mesh position={[0.4, 0, 5.4]} receiveShadow>
+          <boxGeometry args={[6.9, 0.025, 0.62]} />
+          <meshStandardMaterial map={tex.roadDeck} roughness={0.78} metalness={0.2} />
+        </mesh>
+        <mesh position={[0.4, 0, -1.1]} receiveShadow>
+          <boxGeometry args={[6.9, 0.025, 0.62]} />
+          <meshStandardMaterial map={tex.roadDeck} roughness={0.78} metalness={0.2} />
+        </mesh>
+        <mesh position={[-2.75, 0, 2.15]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+          <boxGeometry args={[6.9, 0.025, 0.62]} />
+          <meshStandardMaterial map={tex.roadDeck} roughness={0.78} metalness={0.2} />
+        </mesh>
+        <mesh position={[3.55, 0, 2.15]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+          <boxGeometry args={[6.9, 0.025, 0.62]} />
+          <meshStandardMaterial map={tex.roadDeck} roughness={0.78} metalness={0.2} />
+        </mesh>
 
+        {/* Grounded Structural Alloy Canal Overpass Bridges with Railings */}
         {[5.4, -1.1].map((bz, idx) => (
           <group key={`cbridge-${idx}`} position={[0.85, 0.055, bz]}>
-            <mesh castShadow receiveShadow><boxGeometry args={[1.45, 0.1, 0.78]} /><meshLambertMaterial color={isNight ? '#cbd5e1' : '#c88e58'} /></mesh>
-            <mesh position={[0, 0.15, 0.36]}><boxGeometry args={[1.45, 0.05, 0.05]} /><meshBasicMaterial color={railColor} /></mesh>
-            <mesh position={[0, 0.15, -0.36]}><boxGeometry args={[1.45, 0.05, 0.05]} /><meshBasicMaterial color={railColor} /></mesh>
+            <mesh castShadow receiveShadow>
+              <boxGeometry args={[1.56, 0.09, 0.84]} />
+              <meshStandardMaterial color="#3c4959" roughness={0.48} metalness={0.62} />
+            </mesh>
+            <mesh position={[0, 0.13, 0.39]}>
+              <boxGeometry args={[1.56, 0.04, 0.04]} />
+              <meshStandardMaterial color="#94a3b8" roughness={0.4} metalness={0.75} />
+            </mesh>
+            <mesh position={[0, 0.13, -0.39]}>
+              <boxGeometry args={[1.56, 0.04, 0.04]} />
+              <meshStandardMaterial color="#94a3b8" roughness={0.4} metalness={0.75} />
+            </mesh>
+            <mesh position={[0, 0.08, 0.4]}>
+              <boxGeometry args={[1.4, 0.025, 0.02]} />
+              <meshStandardMaterial color={railColor} emissive={railColor} emissiveIntensity={0.65} />
+            </mesh>
           </group>
         ))}
       </group>
 
-      {/* Wheeled & Legged Ground Machines (4x4 Rover, 6x6 Cargo Truck, 4-Legged Spider Mech, Metro Tram, Tracked Bot) */}
+      {/* Grounded Rovers & Walkers */}
       {groundFleet.slice(0, groundCount).map((spec, idx) => (
-        <PatrollingGroundUnit key={`ground-${idx}`} {...spec} isNight={isNight} />
+        <PatrollingGroundUnit key={`ground-${idx}`} {...spec} isNight={isNight} reducedMotion={reducedMotion} />
       ))}
 
-      {/* EVA White-Suit Astronauts walking along colony inner paths */}
+      {/* EVA Astronauts */}
       {WALK_PATHS.slice(0, walkerCount).map((w, idx) => (
-        <SpaceAstronaut key={`astro-${idx}`} {...w} />
+        <SpaceAstronaut key={`astro-${idx}`} {...w} reducedMotion={reducedMotion} />
       ))}
 
-      {/* Channel Hover-Skiff */}
-      <CanalHoverSkiff biome={biome} />
-
-      {/* Flying Drone Fleet (Quad-Rotors, Spherical Scout Eye-Bots & Cross-Thruster Probes) */}
+      {/* Restrained Atmospheric Drones */}
       {Array.from({ length: droneCount }, (_, i) => (
         <FlyingDrone
           key={`drone-${i}`}
           kind={flyingKinds[i % flyingKinds.length]}
-          center={activeBuildPos && i < 2 ? droneCenter : [0.4, 1.0]}
-          orbitRadius={activeBuildPos && i < 2 ? 1.55 + i * 0.45 : 3.4 + i * 0.7}
-          altitude={activeBuildPos && i < 2 ? 2.2 + i * 0.35 : 2.95 + i * 0.4}
-          speed={i % 2 === 0 ? 0.55 : -0.45}
-          phase={i * 2.1}
-          accentColor={i === 0 ? subjectColor : '#38bdf8'}
+          center={activeBuildPos && i === 0 ? droneCenter : [0.4, 1.0]}
+          orbitRadius={activeBuildPos && i === 0 ? 1.55 : 3.6 + i * 0.85}
+          altitude={activeBuildPos && i === 0 ? 2.25 : 3.1 + i * 0.45}
+          speed={i % 2 === 0 ? 0.36 : -0.3}
+          phase={i * 2.2}
+          accentColor={i === 0 ? subjectColor : CYAN}
+          reducedMotion={reducedMotion}
         />
       ))}
 
-      {/* High-Orbit Swept-Wing Shuttles & Heavy Cargo Crafts */}
-      <OrbitalShuttle speed={0.14} phase={0.4} altitude={4.3} accent="#f97316" />
-      {showSecondShuttle && (
-        <OrbitalShuttle speed={-0.11} phase={3.2} altitude={5.1} accent="#2563eb" isCargo />
-      )}
+      {/* High-Orbit Shuttle */}
+      <OrbitalShuttle speed={0.1} phase={0.5} altitude={4.4} accent={AMBER} reducedMotion={reducedMotion} />
 
       {/* Cliffside Rotating Telemetry Radar Dish */}
-      <CliffRadarDish />
+      <CliffRadarDish reducedMotion={reducedMotion} />
     </group>
   );
 };

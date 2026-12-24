@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Html, OrbitControls } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import { useFrame, useThree } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { localize, PLANETS } from '../catalog';
+import { PLANETS } from '../catalog';
 import type { UniverseGraphicsPreset, UniverseLanguage } from '../types';
 
 const PLANET_ANGLES = [0.15, 0.78, 2.03, 3.28, 4.45, 5.43, 6.08];
@@ -16,26 +16,13 @@ interface GalaxySceneProps {
   currentPlanetId: string;
   onSelectPlanet: (planetId: string) => void;
   graphicsPreset: UniverseGraphicsPreset;
+  labelRefs?: React.MutableRefObject<Record<string, HTMLButtonElement | null>>;
 }
 
-export const GalaxyScene: React.FC<GalaxySceneProps> = ({
-  language,
-  unlockedPlanetIds,
-  completedPlanetIds,
-  planetProgressById,
-  currentPlanetId,
-  onSelectPlanet,
-  graphicsPreset,
-}) => (
-  <GalaxyContents
-    language={language}
-    unlockedPlanetIds={unlockedPlanetIds}
-    completedPlanetIds={completedPlanetIds}
-    planetProgressById={planetProgressById}
-    currentPlanetId={currentPlanetId}
-    onSelectPlanet={onSelectPlanet}
-    graphicsPreset={graphicsPreset}
-  />
+const _planetProj = new THREE.Vector3();
+
+export const GalaxyScene: React.FC<GalaxySceneProps> = (props) => (
+  <GalaxyContents {...props} />
 );
 
 const GalaxyContents: React.FC<GalaxySceneProps> = ({
@@ -46,7 +33,9 @@ const GalaxyContents: React.FC<GalaxySceneProps> = ({
   currentPlanetId,
   onSelectPlanet,
   graphicsPreset,
+  labelRefs,
 }) => {
+  const { camera, size } = useThree();
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
@@ -59,13 +48,37 @@ const GalaxyContents: React.FC<GalaxySceneProps> = ({
     return () => query.removeEventListener('change', update);
   }, []);
 
+  // Zero-error 2D projected label sync (avoids Drei <Html> React 19 synchronous unmount error)
+  useFrame(() => {
+    if (!labelRefs?.current) return;
+    camera.updateMatrixWorld();
+    const halfW = size.width / 2;
+    const halfH = size.height / 2;
+    for (const planet of PLANETS) {
+      const el = labelRefs.current[planet.id];
+      if (!el) continue;
+      const angle = PLANET_ANGLES[planet.order];
+      _planetProj.set(
+        Math.cos(angle) * planet.orbitRadius,
+        planet.planetRadius + 0.55,
+        Math.sin(angle) * planet.orbitRadius
+      );
+      _planetProj.project(camera);
+      const x = _planetProj.x * halfW + halfW;
+      const y = -_planetProj.y * halfH + halfH;
+      const inView = _planetProj.z >= -1 && _planetProj.z <= 1;
+      el.style.opacity = inView ? '1' : '0';
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+    }
+  });
+
   return (
   <>
-    <color attach="background" args={['#070b17']} />
-    <fog attach="fog" args={['#070b17', 34, 96]} />
-    <ambientLight intensity={0.8} color="#b5c8ff" />
-    <hemisphereLight args={['#a8c6ff', '#151a35', 0.45]} />
-    <pointLight position={[0, 0, 0]} intensity={22} distance={44} color="#ffc77d" decay={2} />
+    <color attach="background" args={['#090f24']} />
+    <fog attach="fog" args={['#090f24', 36, 105]} />
+    <hemisphereLight args={['#a4bced', '#1d2847', 0.88]} />
+    <directionalLight position={[14, 18, 12]} intensity={0.75} color="#cbdfff" />
+    <pointLight position={[0, 0, 0]} intensity={28} distance={54} color="#ffc97a" decay={1.6} />
     <Stars count={graphicsPreset === 'low' ? 180 : graphicsPreset === 'medium' ? 340 : 520} />
     <Sun animate={!reducedMotion} />
     {PLANETS.map((planet) => (
@@ -154,11 +167,8 @@ const PlanetOrb: React.FC<{
     0,
     Math.sin(angle) * planet.orbitRadius,
   ];
-  const availability = !isUnlocked
-    ? (language === 'ar' ? 'مغلق' : language === 'fr' ? 'Verrouillée' : 'Locked')
-    : isComplete
-      ? (language === 'ar' ? 'مكتمل' : language === 'fr' ? 'Terminé' : 'Complete')
-      : `${Math.round(completion * 100)}%`;
+  void completion;
+  void language;
 
   useFrame((_, delta) => {
     if (animate && groupRef.current && isUnlocked) groupRef.current.rotation.y += delta * 0.12;
@@ -174,43 +184,30 @@ const PlanetOrb: React.FC<{
     <group ref={groupRef} position={position}>
       {isCurrent && (
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.11, 0]}>
-          <torusGeometry args={[radius + 0.31, 0.018, 3, 36]} />
-          <meshBasicMaterial color={planet.colors.accent} transparent opacity={0.8} />
+          <torusGeometry args={[radius + 0.31, 0.025, 4, 36]} />
+          <meshBasicMaterial color={planet.colors.accent} transparent opacity={0.9} />
         </mesh>
       )}
       <mesh onClick={select} scale={isUnlocked ? 1 : 0.94}>
         <icosahedronGeometry args={[radius, 2]} />
         <meshStandardMaterial
-          color={isUnlocked ? planet.colors.surface : '#293040'}
-          emissive={isUnlocked ? planet.colors.atmosphere : '#121927'}
-          emissiveIntensity={isCurrent ? 0.32 : 0.1}
-          roughness={0.8}
+          color={isUnlocked ? planet.colors.surface : '#4b5a73'}
+          emissive={isUnlocked ? planet.colors.atmosphere : '#253147'}
+          emissiveIntensity={isCurrent ? 0.38 : isUnlocked ? 0.18 : 0.22}
+          roughness={0.78}
           flatShading
         />
       </mesh>
       <mesh rotation={[Math.PI / 2.2, 0.18, 0]} scale={1.04}>
-        <torusGeometry args={[radius + 0.02, 0.009, 3, 32]} />
-        <meshBasicMaterial color={isUnlocked ? planet.colors.accent : '#50586a'} transparent opacity={isUnlocked ? 0.5 : 0.24} />
+        <torusGeometry args={[radius + 0.02, 0.012, 3, 32]} />
+        <meshBasicMaterial color={isUnlocked ? planet.colors.accent : '#7486a3'} transparent opacity={isUnlocked ? 0.62 : 0.36} />
       </mesh>
-      <Html position={[0, radius + 0.47, 0]} center distanceFactor={17} zIndexRange={[20, 0]}>
-        <button
-          type="button"
-          disabled={!isUnlocked}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (isUnlocked) onSelect(planet.id);
-          }}
-          className={`study-universe-orbit-label ${isCurrent ? 'is-current' : ''} ${isUnlocked ? '' : 'is-locked'}`}
-          aria-label={`${localize(planet.name, language)} · ${availability}`}
-        >
-          <span>{localize(planet.name, language)}</span>
-          <small>{!isUnlocked
-            ? (language === 'ar' ? 'مغلق' : language === 'fr' ? 'Verrouillée' : 'Locked')
-            : isComplete
-              ? (language === 'ar' ? 'مكتمل' : language === 'fr' ? 'Terminé' : 'Complete')
-              : `${Math.round(completion * 100)}%`}</small>
-        </button>
-      </Html>
+      {isComplete && (
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+          <torusGeometry args={[radius + 0.22, 0.02, 4, 32]} />
+          <meshBasicMaterial color="#4ade80" transparent opacity={0.85} />
+        </mesh>
+      )}
     </group>
   );
 };
@@ -234,7 +231,7 @@ const Stars: React.FC<{ count: number }> = ({ count }) => {
 
   return (
     <points geometry={geometry}>
-      <pointsMaterial color="#d8e5ff" size={0.08} sizeAttenuation transparent opacity={0.84} depthWrite={false} />
+      <pointsMaterial color="#dce8ff" size={1.9} sizeAttenuation={false} transparent opacity={0.86} depthWrite={false} />
     </points>
   );
 };

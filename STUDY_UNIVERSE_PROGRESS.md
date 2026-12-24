@@ -1,31 +1,38 @@
 # Study Universe Progress
 
-## Current checkpoint (2026-12-23)
+## Current checkpoint (2026-12-24 — Master Art Direction & 3D Transformation)
 
-All 8 implementation stages are implemented and integrated in the `baccalaureate-study` repository. The existing **Cozy Voxel Sanctuary** floating island view remains the default view in `StudyUniverseTab.tsx`, and a **Galaxy / Island 3D** mode switcher now also exposes the asset-driven 7-planet orbital map (`StudyUniverseScene` / `GalaxyScene` / `PlanetScene`) directly tied to the authoritative `FocusModeModal` timer, `appData.studyUniverse` progression, XP/levels/achievements, and Low/Medium/High graphics presets.
+Completed the full visual transformation from the legacy Color-Land square slab into a **sophisticated, cinematic isometric sci-fi floating-island civilization** grounded in `inspiration/` references, with verified Playwright visual inspection, bug fixes, reconciled one-building-per-session rules, and passing tests + production build.
 
-## Completed
+## Completed in this pass
 
-- **Discovery & Asset Audit:**
-  - Inspected `Study-Universe-Asset-Package.zip` (25,131 bytes). Its contents (`StudyUniverseAssets.tsx`, 4 SVG visual reference boards, `ASSET_MANIFEST.md`, `VISUAL_STYLE_GUIDE.md`) are already extracted locally under `src/features/study-universe/assets/` with zero third-party runtime downloads or licenses to inherit.
-  - Inspected the `Inspiration/` reference folder and unified visual language.
-  - Verified `https://github.com/DietrichGebert/ponytail` is MIT-licensed; it is **not** installed locally in this workspace or `~/.agents/skills`, and global settings were left untouched. Minimal-complete-change conventions were applied directly.
-  - Preserved unrelated local worktree changes (`package.json`, `package-lock.json`, `src/lib/firebase.ts`, `src/main.tsx`, Data Connect files, `inspiration/`).
-- **Data Model, Progression & Persistence:**
-  - `src/features/study-universe/types.ts`, `catalog.ts`, `progression.ts` (7 planets, 8 blueprint silhouettes, idempotent `sessionCredits` & `xpLedger`, levels, achievements, future-schema read-only guard).
-  - `src/features/study-universe/sanctuaryTypes.ts`, `sanctuaryCatalog.ts`, `sanctuaryProgression.ts` (5 biome floating islands: Lush, Desert, Snow, Volcanic, Crystal; idempotent Planner block sync).
-  - Wired into `src/utils/storage.ts` (IndexedDB/localStorage) and `src/utils/merge.ts` (union-based stale-snapshot-safe merge).
-- **3D Scenes & Visuals:**
-  - **Default Island 3D View (`SanctuaryCanvas` / `CozyVoxelScene`):** layered geological floating island, turquoise animated wave bay, sandy promenade, two-tone pines/canopy trees, flowers, rocks, bobbing boats, space robotic laser crane, wheeled/legged ground vehicles, flying drones/shuttles, 360° day/night sky with sparse night meteors, subject-colored construction lasers, and Baccalaureate Milestones obelisk.
-  - **Galaxy & Planet View (`StudyUniverseScene` / `GalaxyScene` / `PlanetScene`):** lazy-loaded 7-planet solar system with bounded orbit controls, Low/Medium/High graphics presets, WebGL fallback, XP/level bar, achievement counter, building progress & remaining duration, and direct launch button to the authoritative `FocusModeModal`.
-- **Authoritative Focus Integration:**
-  - `src/components/shared/FocusModeModal.tsx` offers optional building selection during Focus startup and active sessions, pauses construction when paused, excludes paused intervals, and commits credit idempotently only on the existing save action.
-- **Verification (2026-12-23):**
-  - Focused Vitest suites run (`progression.test.ts`, `sanctuaryProgression.test.ts`, `focusSession.test.ts`, `merge.test.ts`). See `STUDY_UNIVERSE_TEST_REPORT.md` for exact results.
+- **Art Direction & Style Guide:** Updated [`src/features/study-universe/assets/VISUAL_STYLE_GUIDE.md`](src/features/study-universe/assets/VISUAL_STYLE_GUIDE.md) with unified deep navy/violet cosmic palette, ceramic-white + brushed slate-metal architecture, warm amber interior lighting, restrained cyan accents, 5 muted biome palettes, PBR roughness/metalness guidelines, and Intel UHD 620 hardware tiers.
+- **Procedural PBR Materials (`PixelTextures.ts`):** Replaced oversaturated pastel lime/neon cyan/cartoon sand textures with muted geological rock plates, layered cliff strata, grated dark construction pads, brushed ceramic wall panels with recessed seams & rivets, photovoltaic solar cells, ribbed geodesic dome glass, dark slate roads, and framed warm amber / cyan recessed glazing.
+- **Atmospheric 360° Space Sky (`SkyEnvironment360.tsx`):** Replaced offscreen `RenderTarget` sky pass with a direct zero-overhead deep navy-violet nebula dome shader, orthographic-safe crisp starfield (`sizeAttenuation: false`), visible ringed planet + moon silhouettes, distant geological asteroid ring, and sparse slow night meteors.
+- **Irregular Floating Island (`CozyVoxelScene.tsx`):**
+  - Replaced square slab + white cushion rim + coral boats + smooth `coneGeometry` pyramids with a **beveled irregular polygonal extruded floating plateau**, stratified lower rock tier, dramatic tapering faceted underside crags, embedded glowing cyan cliffside power vents, subsurface technical generator pod with vertical conduits, jointed angular cliff ridges, contained stone-banked water/energy canal, desaturated terraformed conifers, mineral spires, and hovering satellite rock islets (fixed downward-tapering orientation).
+  - Removed muddy `RenderPixelatedPass` in favor of crisp direct `ACESFilmicToneMapping` WebGL rendering (`SanctuaryCanvas.tsx`).
+  - Added Low / Med / High graphics preset selector directly in the default Sanctuary toolbar, synced with `studyUniverse.graphicsPreset`.
+- **PBR Sci-Fi Architecture & 6 Authentic Stages (`PixelArchitectModels.tsx`):**
+  - Upgraded all 8 core families (`habitat`, `reactor`, `lab`/`greenhouse`, `comms`, `spaceport`, `factory`, `observatory`, `defense`) and extended kinds (`rocket`, `holo_hub`, `crystal_extractor`, `garden`, `bridge`, `library`, `train`, `platform`) to `MeshStandardMaterial` with recessed airlocks + stairs, corner buttresses, ribbed geodesic domes, braced solar wings, concave parabolic dishes, side silos/pipes, and warm amber completed glow.
+  - Replaced the legacy coral-red cartoon lighthouse with a sleek armored sci-fi **Beacon & Ion Defense Tower**.
+  - Implemented 6 distinct construction stages (Empty marked pad → Foundation + stairs → Steel framing → Partial walls/core → Full shell & openings → Roof/dishes/solar/crates → Completed with crane stowed).
+- **Living Colony (`LivingColony.tsx`):** Upgraded rovers, 6×6 cargo truck, spider walker mech, metro tram, EVA astronauts, drones, orbital shuttle, and cliff radar dish to cohesive ceramic/slate/amber/cyan PBR materials grounded flush on the recessed dark-slate road loop (`y = 0.24`), honoring `prefers-reduced-motion`.
+- **Galaxy & Planet Views (`GalaxyScene.tsx`, `PlanetScene.tsx`, `StudyUniverseScene.tsx`):**
+  - Replaced Drei `<Html>` planet labels with zero-error 2D projected pill badges — **eliminated all 7 React 19 synchronous unmount errors** caught in Playwright.
+  - Lifted locked planet illumination & star sharpness (`sizeAttenuation: false`).
+  - Added stratified floating-island skirt and fixed the tilted `TerrainPatch` circle axis bug (`scale={[scale[0], scale[2], 1]}`) caught in Playwright Planet-view inspection.
+- **Focus Integrity (`StudyUniverseTab.tsx`):** Reconciled the legacy auto-advance effect with the **one-building-per-session** rule — when the selected building reaches 100%, it celebrates once and notifies that remaining session minutes will bank to Build Credit on finish, without advancing to a second building automatically.
+
+## Tooling actually used
+
+- **Three.js / R3F / Drei skills read & applied:** `threejs-procedural-architecture`, `threejs-terrain-and-landscapes`, `threejs-lighting-and-gi`.
+- **Mint MCP:** Verified connected (`adamazerty983@gmail.com`), **0 Credits** — paid generation skipped; free CC0 library JSON API verified (`https://mint.gg/free-3d-models/search.json`), but each GLB is ~19K tris / 1.3–4.3 MB, so lightweight procedural PBR geometry was chosen for offline Intel UHD 620 performance.
+- **Playwright MCP:** Verified default Sanctuary (Night Low, Night High, Day High), Galaxy view, and Terra Nova Planet view; caught and fixed satellite islet orientation, starfield attenuation, dark night cliff lighting, Galaxy React 19 `<Html>` unmount errors, and Planet `TerrainPatch` axis tilt.
+- **StitchMCP:** Not signed in; skipped.
 
 ## Known limitations
 
-- Ponytail skill is not installed locally in Antigravity; global settings were intentionally untouched.
-- Blender is not installed; all 3D geometry is procedural React Three Fiber / Three.js and works offline.
-- Target hardware benchmark on Intel Core i5-8265U / Intel UHD 620 / 8 GB RAM has not been measured in this environment.
-- App-wide `tsc --noEmit` previously reported 23 pre-existing errors outside `src/features/study-universe/` (Firebase/Supabase sync types, older lazy tab props, `StudyHoursChart`, `CalendarHeatmap`, `SettingsTab`, `releaseNotesSanitizer.test.ts`).
+- Real-world frame-rate profiling on Intel Core i5-8265U / Intel UHD 620 / 8 GB RAM has not been measured in this environment.
+- Pre-existing `404` for `/original_icon_512.png` and ~23 pre-existing `tsc --noEmit` errors outside `src/features/study-universe/` were left untouched.
+- Optional Mint CC0 GLBs were intentionally not bundled due to ~19K-tri / 1.3–4.3 MB per-model footprint.
