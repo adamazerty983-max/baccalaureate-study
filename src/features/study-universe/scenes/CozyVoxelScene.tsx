@@ -809,31 +809,31 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
           </mesh>
         </group>
 
-        {/* Contained Realistic Flowing River / Energy Canal bordered by masonry retaining banks */}
-        <group position={[0.85, 0.23, 1.55]}>
+        {/* Full-Length Flowing River with Edge Waterfall Curtain & North Rock Arch */}
+        <group position={[0.85, 0.23, 0.35]}>
           <RealisticWater
             biome={biome}
             isNight={isNight}
-            length={9.6}
-            width={1.24}
-            reducedMotion={reducedMotion}
+            length={13.6}
+            width={1.38}
           />
-          {/* Beveled stone retaining walls & coping curbs keeping water strictly bounded */}
-          <mesh position={[-0.69, 0.025, 0]} receiveShadow castShadow>
-            <boxGeometry args={[0.16, 0.14, 9.88]} />
+          {/* Beveled stone retaining walls keeping water strictly bounded */}
+          <mesh position={[-0.76, 0.025, 0]} receiveShadow>
+            <boxGeometry args={[0.16, 0.14, 13.68]} />
             <meshStandardMaterial color={bc.rockDark} roughness={0.86} flatShading />
           </mesh>
-          <mesh position={[0.69, 0.025, 0]} receiveShadow castShadow>
-            <boxGeometry args={[0.16, 0.14, 9.88]} />
+          <mesh position={[0.76, 0.025, 0]} receiveShadow>
+            <boxGeometry args={[0.16, 0.14, 13.68]} />
             <meshStandardMaterial color={bc.rockDark} roughness={0.86} flatShading />
           </mesh>
-          <mesh position={[0, 0.025, 4.86]} receiveShadow castShadow>
-            <boxGeometry args={[1.54, 0.14, 0.18]} />
-            <meshStandardMaterial color={bc.rockDark} roughness={0.86} flatShading />
+          {/* Back cliff stone arch where river boats emerge from */}
+          <mesh position={[0, 0.32, -6.68]} castShadow>
+            <boxGeometry args={[1.76, 0.72, 0.44]} />
+            <meshStandardMaterial color={bc.rockDark} roughness={0.9} flatShading />
           </mesh>
-          <mesh position={[0, 0.025, -4.86]} receiveShadow castShadow>
-            <boxGeometry args={[1.54, 0.14, 0.18]} />
-            <meshStandardMaterial color={bc.rockDark} roughness={0.86} flatShading />
+          <mesh position={[0, 0.14, -6.58]}>
+            <boxGeometry args={[1.28, 0.42, 0.36]} />
+            <meshBasicMaterial color="#050810" />
           </mesh>
         </group>
 
@@ -885,8 +885,8 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
         <MineralSpire pos={[-5.85, 0.22, 2.7]} scale={1.0} color={bc.accentGlow} />
         <MineralSpire pos={[5.8, 0.22, -4.1]} scale={0.88} color={bc.accentGlow} />
 
-        {/* Baccalaureate Honor Obelisk */}
-        <BaccalaureateMonument gems={milestoneGems} isNight={isNight} reducedMotion={reducedMotion} />
+        {/* Baccalaureate Honor Obelisk (always alive!) */}
+        <BaccalaureateMonument gems={milestoneGems} isNight={isNight} reducedMotion={false} />
 
         {/* Grounded Architectural Perimeter Beacons */}
         <PerimeterBeacon pos={[-5.5, 0.22, 4.4]} isNight={isNight} accentColor={bc.accentGlow} />
@@ -894,7 +894,7 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
         <PerimeterBeacon pos={[5.95, 0.22, 1.2]} isNight={isNight} accentColor={bc.accentGlow} />
         <PerimeterBeacon pos={[5.7, 0.22, -4.75]} isNight={isNight} accentColor={bc.accentGlow} />
 
-        {/* Orbiting Satellite Rock Islets giving real scale in space */}
+        {/* Orbiting Satellite Rock Islets (always alive!) */}
         <SatelliteIslet
           basePos={[-10.4, -1.6, 5.2]}
           scale={1.05}
@@ -902,7 +902,7 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
           colorMain={bc.rockMain}
           colorDark={bc.rockDark}
           glowColor={bc.accentGlow}
-          reducedMotion={reducedMotion}
+          reducedMotion={false}
         />
         <SatelliteIslet
           basePos={[10.8, -0.8, -4.8]}
@@ -911,7 +911,7 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
           colorMain={bc.rockMain}
           colorDark={bc.rockDark}
           glowColor={bc.accentGlow}
-          reducedMotion={reducedMotion}
+          reducedMotion={false}
         />
         <SatelliteIslet
           basePos={[-8.8, -2.5, -7.2]}
@@ -920,10 +920,10 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
           colorMain={bc.rockDark}
           colorDark={bc.rockMain}
           glowColor={bc.accentGlow}
-          reducedMotion={reducedMotion}
+          reducedMotion={false}
         />
 
-        {/* Grounded Colony Road Network, Vehicles, Drones & Shuttles */}
+        {/* Grounded Tunnel-to-Tunnel Colony Highways, Boats, Drones & Shuttles (always alive!) */}
         <LivingColony
           streak={streak}
           completedCount={sanctuary.completedElementIds.length}
@@ -931,7 +931,6 @@ export const CozyVoxelScene = forwardRef<CozyVoxelSceneHandle, CozyVoxelScenePro
           biome={biome}
           subjectColor={activeSubjectColor}
           activeBuildPos={activeBuildPos}
-          reducedMotion={reducedMotion}
         />
 
         {/* Building Plots */}

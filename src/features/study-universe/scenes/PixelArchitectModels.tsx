@@ -16,14 +16,14 @@ interface PixelArchitectElementProps {
   isCelebrating?: boolean;
 }
 
-// Unified PBR sci-fi material palette (zero toy gloss or neon oversaturation)
-const CERAMIC = '#d4dce6';
-const CERAMIC_ALT = '#b4c0ce';
-const SLATE = '#364252';
-const DARK_ALLOY = '#1d2530';
-const AMBER = '#d99536';
-const AMBER_GLOW = '#f4b54d';
-const CYAN_GLOW = '#38a8d8';
+// Crisp ceramic-white, slate-alloy, warm-amber & electric-cyan palette matching the new asset sheets
+const CERAMIC = '#e0e7f0';
+const CERAMIC_ALT = '#b4c2d4';
+const SLATE = '#334254';
+const DARK_ALLOY = '#1a222d';
+const AMBER = '#eb9d34';
+const AMBER_GLOW = '#ffc04d';
+const CYAN_GLOW = '#38b6ff';
 
 const AnimatedStage: React.FC<{
   visible: boolean;
@@ -397,7 +397,7 @@ const CompletionBurstFX: React.FC = () => {
   );
 };
 
-/** Subtle holographic wireframe & scanning beam active only while Focus/live build runs. */
+/** Piece-by-piece magnetic holographic construction FX (inspired by new Construction Asset Sheets). */
 const ActiveConstructionFX: React.FC<{ pct: number; isNight: boolean; laserColor?: string }> = ({
   pct,
   isNight,
@@ -405,18 +405,36 @@ const ActiveConstructionFX: React.FC<{ pct: number; isNight: boolean; laserColor
 }) => {
   const holoRingRef = useRef<THREE.Mesh>(null);
   const botRef = useRef<THREE.Group>(null);
+  const dropCubeRef = useRef<THREE.Mesh>(null);
   const tex = useMemo(() => getPixelTextureSet(), []);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (holoRingRef.current) {
-      holoRingRef.current.position.y = 0.65 + Math.sin(t * 2.0) * 0.25;
-      holoRingRef.current.rotation.z = t * 0.6;
+      holoRingRef.current.position.y = 0.25 + ((t * 0.45) % 1) * 0.85;
+      holoRingRef.current.rotation.z = t * 0.7;
     }
     if (botRef.current) {
-      const ang = -t * 1.15;
-      botRef.current.position.set(Math.cos(ang) * 0.82, 1.1 + Math.sin(t * 2.8) * 0.08, Math.sin(ang) * 0.82);
+      const ang = -t * 1.1;
+      botRef.current.position.set(Math.cos(ang) * 0.72, 1.32 + Math.sin(t * 2.8) * 0.08, Math.sin(ang) * 0.72);
       botRef.current.rotation.y = -ang + Math.PI * 0.5;
+    }
+    // Descending holographic building cube dropping smoothly into place on repeat
+    if (dropCubeRef.current) {
+      const cycle = (t * 0.42) % 1;
+      const eased = 1 - Math.pow(1 - Math.min(1, cycle / 0.72), 3);
+      const yStart = 1.28;
+      const yLand = 0.28 + pct * 0.55;
+      dropCubeRef.current.position.y = yStart + (yLand - yStart) * eased;
+      dropCubeRef.current.rotation.y = (1 - eased) * 1.2;
+      const fadeOut = cycle > 0.78 ? Math.max(0.01, 1 - (cycle - 0.78) / 0.22) : 1;
+      dropCubeRef.current.scale.setScalar(0.24 * fadeOut);
+      // Snap cube to grid quadrant around the building footprint
+      const slot = Math.floor(t * 0.42) % 4;
+      const sx = slot % 2 === 0 ? -0.28 : 0.28;
+      const sz = slot < 2 ? -0.22 : 0.22;
+      dropCubeRef.current.position.x = sx;
+      dropCubeRef.current.position.z = sz;
     }
   });
 
@@ -424,9 +442,16 @@ const ActiveConstructionFX: React.FC<{ pct: number; isNight: boolean; laserColor
 
   return (
     <group>
-      <mesh ref={holoRingRef} position={[0, 0.65, -0.02]} rotation={[Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.58, 0.64, 8]} />
-        <meshBasicMaterial color={laserColor} transparent opacity={0.65} side={THREE.DoubleSide} depthWrite={false} />
+      {/* Rising holographic scan ring */}
+      <mesh ref={holoRingRef} position={[0, 0.55, -0.02]} rotation={[Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.62, 0.7, 8]} />
+        <meshBasicMaterial color={laserColor} transparent opacity={0.72} side={THREE.DoubleSide} depthWrite={false} />
+      </mesh>
+
+      {/* Descending glowing holographic construction block placing piece by piece! */}
+      <mesh ref={dropCubeRef} position={[0.28, 1.0, 0.22]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial color={laserColor} transparent opacity={0.78} />
       </mesh>
 
       {/* Corner Laser Emitters */}
@@ -455,33 +480,42 @@ const ActiveConstructionFX: React.FC<{ pct: number; isNight: boolean; laserColor
         </mesh>
       )}
 
-      {/* Orbiting helper assembly drone */}
+      {/* Orbiting Construction Quad-Drone carrying a glowing blue cube */}
       <group ref={botRef}>
         <mesh castShadow>
-          <boxGeometry args={[0.18, 0.1, 0.2]} />
-          <meshStandardMaterial color={CERAMIC} roughness={0.45} metalness={0.35} />
+          <boxGeometry args={[0.2, 0.09, 0.22]} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.42} metalness={0.32} />
         </mesh>
-        <mesh position={[0, -0.07, 0]}>
-          <boxGeometry args={[0.12, 0.03, 0.12]} />
-          <meshBasicMaterial color={laserColor} />
+        <mesh position={[0, 0.06, 0]}>
+          <boxGeometry args={[0.1, 0.03, 0.1]} />
+          <meshStandardMaterial color={AMBER} roughness={0.45} />
         </mesh>
-        <mesh position={[0, -0.32, 0]}>
-          <cylinderGeometry args={[0.014, 0.035, 0.45, 6]} />
-          <meshBasicMaterial color={laserColor} transparent opacity={0.52} />
+        <mesh position={[0, -0.14, 0]}>
+          <boxGeometry args={[0.14, 0.14, 0.14]} />
+          <meshBasicMaterial color={laserColor} transparent opacity={0.82} />
+        </mesh>
+        <mesh position={[0, -0.45, 0]}>
+          <cylinderGeometry args={[0.015, 0.045, 0.56, 6]} />
+          <meshBasicMaterial color={laserColor} transparent opacity={0.5} depthWrite={false} />
         </mesh>
       </group>
 
       <pointLight
-        position={[0, 1.3, 0.2]}
-        intensity={isNight ? 2.0 : 0.7}
-        distance={3.8}
+        position={[0, 1.35, 0.2]}
+        intensity={isNight ? 2.2 : 0.85}
+        distance={4.2}
         color={laserColor}
       />
     </group>
   );
 };
 
-/** Precision multi-joint robotic assembly crane with grounded outriggers, hydraulic pistons & weld glow. */
+/**
+ * Precision Robotic Assembly Crane (modeled on new Construction Asset Sheets).
+ * Base sits at [-0.86, 0.08, 0.78] and ALWAYS aims directly toward the building
+ * center [0, *, 0] using exact bearing `atan2(0.78, 0.86) = +0.7367 rad`!
+ * Carries & lowers a glowing cyan holographic module piece-by-piece with weld flash.
+ */
 export const DetailedPixelCrane: React.FC<{
   isNight: boolean;
   isActive: boolean;
@@ -492,33 +526,52 @@ export const DetailedPixelCrane: React.FC<{
   const upperArmRef = useRef<THREE.Group>(null);
   const wristRef = useRef<THREE.Group>(null);
   const laserBeamRef = useRef<THREE.Mesh>(null);
+  const carriedCubeRef = useRef<THREE.Mesh>(null);
   const weldFlareRef = useRef<THREE.Mesh>(null);
   const strobeRef = useRef<THREE.Mesh>(null);
   const tex = useMemo(() => getPixelTextureSet(), []);
 
+  // Exact azimuth pointing local +X straight from [-0.86, 0.78] to [0, 0]
+  const AIM_TO_CENTER = Math.atan2(0.78, 0.86);
+
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
+    // Gentle sweep strictly across the building footprint (centered on AIM_TO_CENTER!)
     if (turretRef.current) {
-      turretRef.current.rotation.y = isActive ? -0.68 + Math.sin(t * 0.48) * 0.32 : -0.75;
+      turretRef.current.rotation.y = isActive
+        ? AIM_TO_CENTER + Math.sin(t * 0.55) * 0.22
+        : AIM_TO_CENTER;
     }
+    // Smooth rhythmic pick → swing → lower → place → retract cycle
+    const placeCycle = (t * 0.55) % 1;
+    const lowerWave = Math.sin(placeCycle * Math.PI);
     if (lowerArmRef.current) {
-      lowerArmRef.current.rotation.z = isActive ? -0.24 + Math.sin(t * 0.72) * 0.065 : -0.2;
+      lowerArmRef.current.rotation.z = isActive ? -0.18 - lowerWave * 0.2 : -0.26;
     }
     if (upperArmRef.current) {
-      upperArmRef.current.rotation.z = isActive ? -0.74 + Math.cos(t * 0.8) * 0.095 : -0.82;
+      upperArmRef.current.rotation.z = isActive ? -0.95 - lowerWave * 0.28 : -1.02;
     }
     if (wristRef.current) {
-      wristRef.current.rotation.z = isActive ? -0.5 + Math.sin(t * 1.15) * 0.1 : -0.55;
+      wristRef.current.rotation.z = isActive ? -0.2 + lowerWave * 0.14 : -0.15;
+    }
+    // Held glowing holographic cube appears during carry/place phase, dissolves at weld
+    if (carriedCubeRef.current) {
+      carriedCubeRef.current.visible = isActive && placeCycle < 0.82;
+      const cubeScale = placeCycle > 0.65 ? Math.max(0.01, (0.82 - placeCycle) / 0.17) : 1;
+      carriedCubeRef.current.scale.setScalar(cubeScale);
+      carriedCubeRef.current.rotation.y = t * 1.4;
     }
     if (laserBeamRef.current) {
       laserBeamRef.current.visible = isActive;
-      const pulse = 0.84 + Math.sin(t * 10) * 0.2;
+      const pulse = 0.82 + Math.sin(t * 11) * 0.22;
       laserBeamRef.current.scale.set(pulse, 1, pulse);
     }
     if (weldFlareRef.current) {
-      weldFlareRef.current.visible = isActive;
-      const fScale = 0.7 + Math.abs(Math.sin(t * 15)) * 0.75;
-      weldFlareRef.current.scale.setScalar(fScale);
+      const welding = isActive && placeCycle >= 0.55 && placeCycle <= 0.88;
+      weldFlareRef.current.visible = welding;
+      if (welding) {
+        weldFlareRef.current.scale.setScalar(0.65 + Math.abs(Math.sin(t * 18)) * 0.85);
+      }
     }
     if (strobeRef.current) {
       strobeRef.current.visible = isActive && Math.sin(t * 6.5) > 0;
@@ -526,43 +579,42 @@ export const DetailedPixelCrane: React.FC<{
   });
 
   return (
-    <group position={[-0.95, 0.08, 0.86]} scale={1.12}>
-      {/* Grounded armored octagonal pedestal + 4 hydraulic outrigger stabilizer legs */}
+    <group position={[-0.86, 0.08, 0.78]} scale={1.08}>
+      {/* Grounded armored pedestal + 4 hydraulic outrigger stabilizer legs */}
       <mesh position={[0, 0.07, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.32, 0.38, 0.14, 8]} />
+        <cylinderGeometry args={[0.3, 0.36, 0.14, 8]} />
         <meshStandardMaterial color={DARK_ALLOY} roughness={0.46} metalness={0.74} flatShading />
       </mesh>
       {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((a, i) => (
         <group key={`leg-${i}`} rotation={[0, a + Math.PI / 4, 0]}>
-          <mesh position={[0.38, 0.055, 0]} rotation={[0, 0, -0.35]}>
-            <boxGeometry args={[0.24, 0.06, 0.07]} />
+          <mesh position={[0.34, 0.055, 0]} rotation={[0, 0, -0.35]}>
+            <boxGeometry args={[0.22, 0.055, 0.065]} />
             <meshStandardMaterial color={SLATE} roughness={0.45} metalness={0.7} />
           </mesh>
-          <mesh position={[0.48, 0.015, 0]}>
-            <boxGeometry args={[0.1, 0.03, 0.1]} />
+          <mesh position={[0.44, 0.015, 0]}>
+            <boxGeometry args={[0.09, 0.03, 0.09]} />
             <meshStandardMaterial color={AMBER} roughness={0.5} metalness={0.3} />
           </mesh>
         </group>
       ))}
       <mesh position={[0, 0.15, 0]}>
-        <cylinderGeometry args={[0.26, 0.3, 0.07, 8]} />
+        <cylinderGeometry args={[0.24, 0.28, 0.07, 8]} />
         <meshStandardMaterial map={tex.hazardStripe} roughness={0.55} metalness={0.3} />
       </mesh>
 
       <group ref={turretRef} position={[0, 0.24, 0]}>
         <mesh castShadow>
-          <cylinderGeometry args={[0.2, 0.22, 0.15, 8]} />
-          <meshStandardMaterial color={CERAMIC} roughness={0.44} metalness={0.28} />
+          <cylinderGeometry args={[0.2, 0.22, 0.16, 8]} />
+          <meshStandardMaterial color={CERAMIC} roughness={0.42} metalness={0.28} />
         </mesh>
         <mesh position={[0, 0.035, 0]}>
-          <cylinderGeometry args={[0.21, 0.21, 0.03, 8]} />
+          <cylinderGeometry args={[0.21, 0.21, 0.032, 8]} />
           <meshStandardMaterial
             color={isActive ? CYAN_GLOW : '#59687a'}
             emissive={isActive ? CYAN_GLOW : '#000000'}
-            emissiveIntensity={isActive ? 0.95 : 0}
+            emissiveIntensity={isActive ? 1.15 : 0}
           />
         </mesh>
-        {/* Flashing amber safety strobe on turret rear */}
         <mesh ref={strobeRef} position={[-0.18, 0.16, 0]}>
           <sphereGeometry args={[0.045, 6, 6]} />
           <meshBasicMaterial color={AMBER_GLOW} />
@@ -571,18 +623,17 @@ export const DetailedPixelCrane: React.FC<{
         <group ref={lowerArmRef} position={[0, 0.1, 0]}>
           <mesh position={[0, 0.44, 0]} castShadow>
             <boxGeometry args={[0.15, 0.88, 0.15]} />
-            <meshStandardMaterial color={AMBER} roughness={0.46} metalness={0.3} />
+            <meshStandardMaterial color={AMBER} roughness={0.44} metalness={0.28} />
           </mesh>
           <mesh position={[0, 0.44, 0]}>
             <boxGeometry args={[0.18, 0.54, 0.09]} />
-            <meshStandardMaterial color={CERAMIC} roughness={0.44} metalness={0.25} />
+            <meshStandardMaterial color={CERAMIC} roughness={0.42} metalness={0.24} />
           </mesh>
-          {/* Twin hydraulic lift pistons */}
-          <mesh position={[0.13, 0.28, 0.05]} rotation={[0, 0, 0.12]}>
+          <mesh position={[0.12, 0.28, 0.05]} rotation={[0, 0, 0.12]}>
             <cylinderGeometry args={[0.022, 0.028, 0.52, 6]} />
             <meshStandardMaterial color="#cbd5e1" roughness={0.28} metalness={0.85} />
           </mesh>
-          <mesh position={[0.13, 0.28, -0.05]} rotation={[0, 0, 0.12]}>
+          <mesh position={[0.12, 0.28, -0.05]} rotation={[0, 0, 0.12]}>
             <cylinderGeometry args={[0.022, 0.028, 0.52, 6]} />
             <meshStandardMaterial color="#cbd5e1" roughness={0.28} metalness={0.85} />
           </mesh>
@@ -599,44 +650,48 @@ export const DetailedPixelCrane: React.FC<{
             <group ref={upperArmRef}>
               <mesh position={[0, 0.44, 0]} castShadow>
                 <boxGeometry args={[0.125, 0.88, 0.125]} />
-                <meshStandardMaterial color={CERAMIC} roughness={0.44} metalness={0.28} />
+                <meshStandardMaterial color={CERAMIC} roughness={0.42} metalness={0.28} />
               </mesh>
               <mesh position={[0, 0.44, 0]}>
                 <boxGeometry args={[0.145, 0.46, 0.065]} />
-                <meshStandardMaterial color={AMBER} roughness={0.46} metalness={0.3} />
+                <meshStandardMaterial color={AMBER} roughness={0.44} metalness={0.3} />
               </mesh>
               <mesh position={[-0.11, 0.26, 0]} rotation={[0, 0, -0.14]}>
                 <cylinderGeometry args={[0.018, 0.024, 0.48, 6]} />
                 <meshStandardMaterial color="#cbd5e1" roughness={0.26} metalness={0.85} />
               </mesh>
+              {/* Wrist & Precision Claw Head aimed straight down at the active plot! */}
               <group ref={wristRef} position={[0, 0.9, 0]}>
                 <mesh>
                   <boxGeometry args={[0.16, 0.14, 0.16]} />
                   <meshStandardMaterial color={DARK_ALLOY} roughness={0.44} metalness={0.76} />
                 </mesh>
-                {/* 3-prong precision plasma gripper head */}
-                {[-0.06, 0.06].map((gz, gi) => (
-                  <mesh key={gi} position={[0.1, -0.05, gz]} rotation={[0, 0, -0.3]}>
-                    <boxGeometry args={[0.12, 0.035, 0.03]} />
+                {[-0.065, 0.065].map((gz, gi) => (
+                  <mesh key={gi} position={[0.08, -0.08, gz]} rotation={[0, 0, -0.25]}>
+                    <boxGeometry args={[0.05, 0.14, 0.032]} />
                     <meshStandardMaterial color={AMBER} roughness={0.46} metalness={0.4} />
                   </mesh>
                 ))}
-                <mesh position={[0, 0.09, 0]}>
-                  <boxGeometry args={[0.1, 0.075, 0.1]} />
+                {/* Glowing holographic cube being gripped & assembled piece by piece */}
+                <mesh ref={carriedCubeRef} position={[0.18, -0.18, 0]}>
+                  <boxGeometry args={[0.19, 0.19, 0.19]} />
+                  <meshBasicMaterial color={laserColor} transparent opacity={0.82} />
+                </mesh>
+                <mesh ref={laserBeamRef} position={[0.18, -0.45, 0]} rotation={[0, 0, 0.18]}>
+                  <cylinderGeometry args={[0.022, 0.11, 0.72, 8]} />
+                  <meshBasicMaterial color={laserColor} transparent opacity={0.46} blending={THREE.AdditiveBlending} depthWrite={false} />
+                </mesh>
+                <mesh ref={weldFlareRef} position={[0.25, -0.78, 0]}>
+                  <octahedronGeometry args={[0.12, 0]} />
+                  <meshBasicMaterial color="#ffffff" transparent opacity={0.92} blending={THREE.AdditiveBlending} depthWrite={false} />
+                </mesh>
+                <mesh position={[0, 0.08, 0]}>
+                  <boxGeometry args={[0.1, 0.065, 0.1]} />
                   <meshStandardMaterial
                     color={laserColor}
                     emissive={laserColor}
-                    emissiveIntensity={isNight ? 1.25 : 0.75}
+                    emissiveIntensity={isNight ? 1.3 : 0.85}
                   />
-                </mesh>
-                {/* Smooth volumetric welding beam + pulsing contact flare */}
-                <mesh ref={laserBeamRef} position={[0.24, -0.56, 0]} rotation={[0, 0, 0.35]}>
-                  <cylinderGeometry args={[0.02, 0.14, 1.12, 8]} />
-                  <meshBasicMaterial color={laserColor} transparent opacity={0.42} blending={THREE.AdditiveBlending} depthWrite={false} />
-                </mesh>
-                <mesh ref={weldFlareRef} position={[0.43, -1.06, 0]}>
-                  <octahedronGeometry args={[0.11, 0]} />
-                  <meshBasicMaterial color="#ffffff" transparent opacity={0.9} blending={THREE.AdditiveBlending} depthWrite={false} />
                 </mesh>
               </group>
             </group>
